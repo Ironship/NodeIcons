@@ -913,7 +913,7 @@ local function BuildSettingsPane(area)
   y = place(CheckRow(content, "Show auction value",
     function() return ns.db.showValue end,
     function(v) ns.Set("showValue", v) end,
-    { tooltip = "Displays the item's Auction House market value (requires Auctionator, TSM, RECrystallize, Auctioneer, Oribos Exchange or GetAuctionBuyout).", enabledIf = enabledCheck }), y)
+    { tooltip = "Displays the item's Auction House market value (reads automatically from AuctionMaster, Auctionator, TSM, RECrystallize, Oribos Exchange, Auctioneer or GetAuctionBuyout).", enabledIf = enabledCheck }), y)
   y = place(CheckRow(content, "Hide Blizzard icon",
     function() return ns.db.hideBlizzardIcon end,
     function(v) ns.Set("hideBlizzardIcon", v) end,

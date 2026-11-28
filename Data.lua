@@ -48,7 +48,20 @@ end
 function ns.GetAuctionPrice(itemID)
   if type(itemID) ~= "number" or itemID <= 0 then return nil end
 
-  -- 1. Auctionator v1 API
+  -- 1. AuctionMaster API
+  if type(AuctionMaster) == "table" and type(AuctionMaster.API) == "table" then
+    local api = AuctionMaster.API
+    if type(api.GetMarketPrice) == "function" then
+      local p = PositiveNumber(Read(api.GetMarketPrice, itemID))
+      if p then return p, "AuctionMaster" end
+    end
+    if type(api.GetLowestPrice) == "function" then
+      local p = PositiveNumber(Read(api.GetLowestPrice, itemID))
+      if p then return p, "AuctionMaster" end
+    end
+  end
+
+  -- 2. Auctionator v1 API
   if type(Auctionator) == "table" and type(Auctionator.API) == "table"
       and type(Auctionator.API.v1) == "table"
       and type(Auctionator.API.v1.GetAuctionPriceByItemID) == "function" then
@@ -101,6 +114,7 @@ function ns.GetAuctionPrice(itemID)
 end
 
 function ns.HasAuctionProvider()
+  if type(AuctionMaster) == "table" and type(AuctionMaster.API) == "table" then return true end
   if type(Auctionator) == "table" and type(Auctionator.API) == "table" and type(Auctionator.API.v1) == "table" then
     return true
   end

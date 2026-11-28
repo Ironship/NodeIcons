@@ -799,6 +799,19 @@ events:RegisterEvent("ZONE_CHANGED_NEW_AREA")
 events:RegisterEvent("ZONE_CHANGED")
 events:RegisterEvent("ZONE_CHANGED_INDOORS")
 
+local auctionMasterHooked = false
+local function HookAuctionMaster()
+  if auctionMasterHooked then return end
+  if type(AuctionMaster) == "table" and type(AuctionMaster.API) == "table"
+      and type(AuctionMaster.API.AddDataChangeListener) == "function" then
+    auctionMasterHooked = true
+    pcall(AuctionMaster.API.AddDataChangeListener, function()
+      if target.guid then NewTarget(target.guid) end
+      if type(ns.RefreshUI) == "function" then ns.RefreshUI() end
+    end)
+  end
+end
+
 local cvarReapplyQueued = false
 events:SetScript("OnEvent", function(_, event, a, b)
   if not ns.db then return end
@@ -852,6 +865,7 @@ events:SetScript("OnEvent", function(_, event, a, b)
     ns.ApplyCVars()
   elseif event == "PLAYER_ENTERING_WORLD" then
     inCombat = (type(UnitAffectingCombat) == "function" and Read(UnitAffectingCombat, "player")) == true
+    HookAuctionMaster()
     ns.ApplyCVars()
     NewTarget(nil)
   elseif event == "PLAYER_LOGOUT" then
@@ -863,6 +877,7 @@ ns.eventsFrame = events
 
 function ns.OnAddonLoaded()
   ns.ApplyCVars()
+  HookAuctionMaster()
   if type(ns.RegisterOptionsLauncher) == "function" then
     ns.RegisterOptionsLauncher()
   end

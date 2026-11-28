@@ -323,6 +323,25 @@ def main():
     check("Bay of Storms subzone overrides Azshara to 330", nsv.target.details.need, 330)
     check("bobber label updated to Fishing 330", "Fishing 330" in u(ovv.label._text), True)
 
+    # AuctionMaster API support (market price + lowest price fallback + live listener)
+    lua_am = new_runtime("""
+        Auctionator = nil
+        Mock._amListeners = {}
+        AuctionMaster = {
+            API = {
+                GetMarketPrice = function(id) return id == 2447 and 5200 or nil end,
+                GetLowestPrice = function(id) return id == 2770 and 8800 or nil end,
+                AddDataChangeListener = function(fn) Mock._amListeners[#Mock._amListeners + 1] = fn end,
+            }
+        }
+    """)
+    nsam = lua_am.globals().Mock.ns
+    p_am1, prov_am1 = nsam.GetAuctionPrice(2447)
+    p_am2, prov_am2 = nsam.GetAuctionPrice(2770)
+    check("AuctionMaster GetMarketPrice returns copper price", (p_am1, u(prov_am1)), (5200, "AuctionMaster"))
+    check("AuctionMaster GetLowestPrice fallback returns copper price", (p_am2, u(prov_am2)), (8800, "AuctionMaster"))
+    check("AuctionMaster live data-change listener registered", len(lua_am.globals().Mock._amListeners), 1)
+
     # TSM price fallback when Auctionator is absent
     lua_tsm = new_runtime("""
         Auctionator = nil
