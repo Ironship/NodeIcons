@@ -1,0 +1,12 @@
+package-as: NodeIcons
+
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown
+
+ignore:
+  - tools
+  - README.md
+  - .github
+  - .gitignore
+  - .gitattributes

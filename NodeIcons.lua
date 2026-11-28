@@ -1,0 +1,732 @@
+-- NodeIcons: native action icon overlay on soft-target interact world nodes.
+-- Copyright (c) 2026 Ironship. GPL-3.0-or-later, see LICENSE.
+
+local _, ns = ...
+
+local SOFT = "softinteract"
+local BOBBER_OBJECT_ID = 35591
+local STATE_ALPHA = { far = 0.38, ready = 1.0, locked = 0.60 }
+ns.STATE_ALPHA = STATE_ALPHA
+
+local Read, Secret = ns.Read, ns.Secret
+
+------------------------------------------------------------------------
+-- 3-tier native icon resolution (cursor atlas -> cursor file -> fallback)
+------------------------------------------------------------------------
+
+local FISH_ICON = {
+  atlases = {
+    "Cursor_FishingCursor_64", "Cursor_FishingCursor_128",
+    "Cursor_Fishing_64", "Cursor_Fishing_128",
+    "Cursor_FishingCursor_32", "Cursor_Fishing_32",
+  },
+  cursors = { "Interface\\Cursor\\FishingCursor", "Interface\\Cursor\\Fishing" },
+  fallback = "Interface\\Icons\\Trade_Fishing",
+}
+
+local ACTION_ICONS = {
+  herb = {
+    atlases = { "Cursor_GatherHerbs_64", "Cursor_GatherHerbs_128", "Cursor_GatherHerbs_32" },
+    cursors = { "Interface\\Cursor\\GatherHerbs" },
+    fallback = "Interface\\Icons\\Trade_Herbalism",
+  },
+  ore = {
+    atlases = { "Cursor_Mine_64", "Cursor_Mine_128", "Cursor_Mine_32" },
+    cursors = { "Interface\\Cursor\\Mine" },
+    fallback = "Interface\\Icons\\Trade_Mining",
+  },
+  fish = FISH_ICON,
+  bobber = FISH_ICON,
+  treasure = {
+    atlases = {
+      "Cursor_LootAll_64", "Cursor_LootAll_128",
+      "Cursor_Pickup_64", "Cursor_Interact_64", "Cursor_LootAll_32",
+    },
+    cursors = {
+      "Interface\\Cursor\\LootAll",
+      "Interface\\Cursor\\Pickup",
+      "Interface\\Cursor\\Interact",
+    },
+    fallback = "Interface\\Icons\\INV_Box_02",
+  },
+}
+ns.ACTION_ICONS = ACTION_ICONS
+
+local resolvedCache = {}
+
+function ns.ClearIconCache()
+  for k in pairs(resolvedCache) do resolvedCache[k] = nil end
+end
+
+function ns.ResolveActionIcon(kind)
+  kind = ACTION_ICONS[kind] and kind or "herb"
+  if resolvedCache[kind] then return resolvedCache[kind] end
+  local def = ACTION_ICONS[kind]
+  if type(C_Texture) == "table" and type(C_Texture.GetAtlasInfo) == "function" then
+    for _, atlas in ipairs(def.atlases) do
+      local ok, info = pcall(C_Texture.GetAtlasInfo, atlas)
+      if ok and info then
+        resolvedCache[kind] = { atlas = atlas }
+        return resolvedCache[kind]
+      end
+    end
+  end
+  if type(GetFileIDFromPath) == "function" then
+    for _, path in ipairs(def.cursors) do
+      local id = Read(GetFileIDFromPath, path) or Read(GetFileIDFromPath, path .. ".blp")
+      if type(id) == "number" and id > 0 then
+        resolvedCache[kind] = { file = id, crop = false }
+        return resolvedCache[kind]
+      end
+    end
+  end
+  resolvedCache[kind] = { file = def.fallback, crop = true }
+  return resolvedCache[kind]
+end
+
+function ns.ApplyActionIcon(tex, kind, locked)
+  kind = ACTION_ICONS[kind] and kind or "herb"
+  locked = locked and true or false
+  if tex._niKind ~= kind then
+    tex._niKind = kind
+    local res = ns.ResolveActionIcon(kind)
+    if res.atlas and type(tex.SetAtlas) == "function" then
+      tex:SetAtlas(res.atlas, false)
+    else
+      tex:SetTexCoord(0, 1, 0, 1)
+      tex:SetTexture(res.file, "CLAMP", "CLAMP", "TRILINEAR")
+      if res.crop then
+        tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+      end
+    end
+  end
+  if tex._niLocked ~= locked then
+    tex._niLocked = locked
+    if type(tex.SetDesaturated) == "function" then
+      tex:SetDesaturated(locked)
+    end
+    if locked then
+      tex:SetVertexColor(0.65, 0.65, 0.65)
+    else
+      tex:SetVertexColor(1, 1, 1)
+    end
+  end
+end
+
+------------------------------------------------------------------------
+-- Scale animation helper (modern SetScaleFrom/To + legacy SetScale)
+------------------------------------------------------------------------
+
+local function MakeScaleAnim(group, from, to, duration)
+  local anim = group:CreateAnimation("Scale")
+  if type(anim.SetScaleFrom) == "function" then
+    anim:SetScaleFrom(from, from)
+    anim:SetScaleTo(to, to)
+  else
+    anim:SetScale(to / from, to / from)
+  end
+  anim:SetDuration(duration)
+  return anim
+end
+ns.MakeScaleAnim = MakeScaleAnim
+
+-- Builds a reusable animated icon widget (used both in-world and in Live Preview).
+-- Keeps idle breathing (`iconBob`) on `iconFrame` and reach pop (`iconPop`) on `actionIcon`
+-- so the two scale animations operate on separate regions and never fight or snap.
+function ns.CreateIconWidget(parent, size)
+  local px = size or 40
+  local iconFrame = CreateFrame("Frame", nil, parent)
+  iconFrame:SetSize(px, px)
+  iconFrame:SetPoint("CENTER", parent, "CENTER", 0, 0)
+
+  local actionIcon = iconFrame:CreateTexture(nil, "ARTWORK", nil, 4)
+  actionIcon:SetBlendMode("BLEND")
+  actionIcon:SetAllPoints(iconFrame)
+  if type(actionIcon.SetSnapToPixelGrid) == "function" then
+    actionIcon:SetSnapToPixelGrid(false)
+    actionIcon:SetTexelSnappingBias(0)
+  end
+
+  local iconBob = iconFrame:CreateAnimationGroup()
+  iconBob:SetLooping("BOUNCE")
+  MakeScaleAnim(iconBob, 0.94, 1.06, 1.1):SetSmoothing("IN_OUT")
+
+  local iconPop = actionIcon:CreateAnimationGroup()
+  local popUp = MakeScaleAnim(iconPop, 1, 1.25, 0.14)
+  popUp:SetOrder(1)
+  popUp:SetSmoothing("OUT")
+  local popDown = MakeScaleAnim(iconPop, 1.25, 1, 0.22)
+  popDown:SetOrder(2)
+  popDown:SetSmoothing("IN_OUT")
+
+  return {
+    frame = iconFrame,
+    texture = actionIcon,
+    bob = iconBob,
+    pop = iconPop,
+  }
+end
+
+------------------------------------------------------------------------
+-- World overlay frame
+------------------------------------------------------------------------
+
+local root = CreateFrame("Frame", "NodeIconsFrame", UIParent)
+root:SetSize(64, 64)
+root:SetFrameStrata("BACKGROUND")
+root:EnableMouse(false)
+root:Hide()
+
+local art = CreateFrame("Frame", nil, root)
+art:SetSize(64, 64)
+art:SetPoint("CENTER")
+
+local widget = ns.CreateIconWidget(art, 40)
+
+root.label = root:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+root.label:SetPoint("TOP", root, "CENTER", 0, -28)
+root.label:SetShadowOffset(1, -1)
+root.label:SetShadowColor(0, 0, 0, 1)
+root.label:Hide()
+
+ns.overlay = {
+  root = root,
+  art = art,
+  iconFrame = widget.frame,
+  actionIcon = widget.texture,
+  iconBob = widget.bob,
+  iconPop = widget.pop,
+  label = root.label,
+}
+
+local function StopMotion()
+  widget.bob:Stop()
+  widget.pop:Stop()
+end
+
+local function StartMotion()
+  StopMotion()
+  if ns.db and ns.db.animate then
+    widget.bob:Play()
+  end
+end
+
+local function PlayPop()
+  if not ns.db or not ns.db.popOnReady then return end
+  widget.pop:Stop()
+  widget.pop:Play()
+end
+
+local function ApplyLook()
+  local db = ns.db
+  local scale = math.max(0.3, (tonumber(db.size) or 100) / 100)
+  art:SetScale(scale)
+  root.label:ClearAllPoints()
+  root.label:SetPoint("TOP", root, "CENTER", 0, -10 - 18 * scale)
+  root.label:SetShown(db.showLabel and true or false)
+end
+
+root:SetScript("OnHide", StopMotion)
+
+------------------------------------------------------------------------
+-- Blizzard soft-target nameplate & icon anchoring (KBM + nameplate-addon safe)
+------------------------------------------------------------------------
+
+local dimmedIcon
+local function RestoreGameIcon()
+  if dimmedIcon then
+    pcall(dimmedIcon.SetAlpha, dimmedIcon, 1)
+  end
+  dimmedIcon = nil
+end
+
+local function ReadGameIcon(plate)
+  return plate.UnitFrame.SoftTargetFrame.Icon
+end
+
+local function GameIcon(plate)
+  local ok, icon = pcall(ReadGameIcon, plate)
+  if ok and type(icon) == "table" and type(icon.SetAlpha) == "function" then
+    return icon
+  end
+  return nil
+end
+
+local activeUnits = {}
+
+local function CheckPlate(plate)
+  if type(plate) ~= "table" or Secret(plate) then return nil end
+  if type(plate.IsForbidden) == "function" then
+    local ok, forbidden = pcall(plate.IsForbidden, plate)
+    if not ok or forbidden then return nil end
+  end
+  return plate
+end
+
+local function SoftPlate()
+  if type(C_NamePlate) ~= "table" or type(C_NamePlate.GetNamePlateForUnit) ~= "function" then
+    return nil
+  end
+  local plate = CheckPlate(Read(C_NamePlate.GetNamePlateForUnit, SOFT))
+  if plate then return plate end
+  if type(UnitIsUnit) == "function" then
+    for unit in pairs(activeUnits) do
+      if Read(UnitIsUnit, unit, SOFT) == true then
+        plate = CheckPlate(Read(C_NamePlate.GetNamePlateForUnit, unit))
+        if plate then return plate end
+      end
+    end
+  end
+  return nil
+end
+
+------------------------------------------------------------------------
+-- Soft-target node classification (cursor atlas/path/FileID + bobber)
+------------------------------------------------------------------------
+
+local probe = root:CreateTexture(nil, "BACKGROUND")
+probe:Hide()
+
+local CURSOR_KEYWORDS = {
+  { "gather",   "herb" },
+  { "herb",     "herb" },
+  { "mine",     "ore" },
+  { "mining",   "ore" },
+  { "fishing",  "bobber" },
+  { "lootall",  "treasure" },
+  { "picklock", "treasure" },
+}
+
+local CURSOR_FILE_PATHS = {
+  { "Interface\\Cursor\\GatherHerbs",         "herb",     false },
+  { "Interface\\Cursor\\UnableGatherHerbs",   "herb",     true },
+  { "Interface\\Cursor\\Mine",                "ore",      false },
+  { "Interface\\Cursor\\UnableMine",          "ore",      true },
+  { "Interface\\Cursor\\FishingCursor",       "bobber",   false },
+  { "Interface\\Cursor\\UnableFishingCursor", "bobber",   true },
+  { "Interface\\Cursor\\Fishing",             "bobber",   false },
+  { "Interface\\Cursor\\UnableFishing",       "bobber",   true },
+  { "Interface\\Cursor\\LootAll",             "treasure", false },
+  { "Interface\\Cursor\\UnableLootAll",       "treasure", true },
+  { "Interface\\Cursor\\PickLock",            "treasure", false },
+  { "Interface\\Cursor\\UnablePickLock",      "treasure", true },
+}
+
+local cursorFileIDs
+local function LookupCursorFileID(val)
+  if type(val) ~= "number" then return nil, false end
+  if not cursorFileIDs then
+    cursorFileIDs = {}
+    if type(GetFileIDFromPath) == "function" then
+      for _, entry in ipairs(CURSOR_FILE_PATHS) do
+        local id = Read(GetFileIDFromPath, entry[1]) or Read(GetFileIDFromPath, entry[1] .. ".blp")
+        if type(id) == "number" and id > 0 then
+          cursorFileIDs[id] = entry
+        end
+      end
+    end
+  end
+  local match = cursorFileIDs[val]
+  if match then return match[2], match[3] end
+  return nil, false
+end
+
+local function MatchCursorText(text, kind, unable)
+  if type(text) == "number" then
+    local fKind, fUnable = LookupCursorFileID(text)
+    if fUnable then unable = true end
+    if not kind and fKind then kind = fKind end
+    return kind, unable
+  end
+  if type(text) ~= "string" or Secret(text) then return kind, unable end
+  local lower = text:lower()
+  if lower:find("unable", 1, true) then unable = true end
+  if not kind then
+    for _, rule in ipairs(CURSOR_KEYWORDS) do
+      if lower:find(rule[1], 1, true) then
+        return rule[2], unable
+      end
+    end
+  end
+  return kind, unable
+end
+
+local function ReadCursor()
+  if type(SetUnitCursorTexture) ~= "function" then return nil, false end
+  local ok, set = pcall(SetUnitCursorTexture, probe, SOFT, nil, true)
+  if not ok or set ~= true then return nil, false end
+  local kind, unable = MatchCursorText(Read(probe.GetTexture, probe), nil, false)
+  if type(probe.GetAtlas) == "function" then
+    kind, unable = MatchCursorText(Read(probe.GetAtlas, probe), kind, unable)
+  end
+  return kind, unable
+end
+
+local FISHING_SPELLS = {
+  [7620] = true, [7731] = true, [7732] = true, [18248] = true,
+  [33095] = true, [51294] = true, [88868] = true, [131474] = true,
+}
+
+local function IsFishing()
+  if type(UnitChannelInfo) ~= "function" then return false end
+  local ok, name, _, _, _, _, _, _, spellID = pcall(UnitChannelInfo, "player")
+  if not ok or Secret(name) then return false end
+  if not Secret(spellID) and FISHING_SPELLS[spellID] then return true end
+  local fishName = (type(GetSpellInfo) == "function" and Read(GetSpellInfo, 7620))
+    or (type(C_Spell) == "table" and Read(C_Spell.GetSpellName, 7620))
+  return name ~= nil and name == fishName
+end
+
+local target = {
+  kind = nil,
+  name = nil,
+  guid = nil,
+  state = nil,
+  plate = nil,
+}
+ns.target = target
+ns.statusReason = "no soft-target node"
+
+local previewActive = false
+local previewToken = 0
+local inCombat = false
+
+local function Classify(guid)
+  target.kind, target.name = nil, nil
+  if Secret(guid) or type(guid) ~= "string" then
+    guid = Read(UnitGUID, SOFT)
+  end
+  target.guid = guid
+  if not guid and not Read(UnitExists, SOFT) and not Read(UnitIsGameObject, SOFT) then
+    ns.statusReason = "no soft-target object"
+    return
+  end
+  if type(guid) == "string" and not guid:find("^GameObject") then
+    ns.statusReason = "soft-target is not a GameObject"
+    return
+  end
+
+  local rawName = Read(UnitName, SOFT)
+  local objID = type(guid) == "string" and tonumber(guid:match("^GameObject%-%d+%-%d+%-%d+%-%d+%-(%d+)")) or nil
+  local kind = nil
+  if objID == BOBBER_OBJECT_ID then
+    kind = "bobber"
+  else
+    local cursorKind = ReadCursor()
+    if cursorKind == "bobber" or (not cursorKind and not objID and IsFishing()) then
+      kind = "bobber"
+    else
+      kind = cursorKind
+    end
+  end
+
+  target.name = type(rawName) == "string" and rawName or nil
+  if not kind then
+    ns.statusReason = "object " .. tostring(rawName or "?") .. " (not herb/ore/chest/bobber)"
+    return
+  end
+  if not ns.IsKindEnabled(kind) then
+    ns.statusReason = tostring(rawName or kind) .. " (" .. kind .. " disabled)"
+    return
+  end
+  if ns.db and ns.db.onlyTrained and ns.IsTrained(kind) == false then
+    ns.statusReason = tostring(rawName or kind) .. " (profession not trained)"
+    return
+  end
+
+  target.kind = kind
+  ns.statusReason = "active: " .. tostring(rawName or kind) .. " [" .. kind .. "]"
+end
+
+local function ReadState()
+  local _, unable = ReadCursor()
+  local inRange = type(UnitIsInInteractRange) == "function" and Read(UnitIsInInteractRange, SOFT)
+  if inRange == false then return "far" end
+  if unable then
+    return inRange == true and "locked" or "far"
+  end
+  return "ready"
+end
+
+local function IsAllowed()
+  local db = ns.db
+  if not db or not db.enabled then return false end
+  if db.hideInCombat and inCombat then return false end
+  if db.hideInInstances and type(IsInInstance) == "function" and Read(IsInInstance) == true then
+    return false
+  end
+  return true
+end
+
+local function HideOverlay()
+  RestoreGameIcon()
+  target.plate, target.state = nil, nil
+  root._niAlpha = nil
+  root:Hide()
+end
+
+local function ShowOverlay(plate, state)
+  local db = ns.db
+  local fresh = not root:IsShown()
+  if target.plate ~= plate or fresh then
+    RestoreGameIcon()
+    target.plate = plate
+    local icon = GameIcon(plate)
+    local iconVis = icon and type(icon.IsVisible) == "function" and Read(icon.IsVisible, icon) == true
+    root:ClearAllPoints()
+    local ok = pcall(root.SetPoint, root, "CENTER", (iconVis and icon) or plate, "CENTER", 0, tonumber(db.height) or 0)
+    if not ok then
+      HideOverlay()
+      return
+    end
+    if icon and db.hideBlizzardIcon then
+      pcall(icon.SetAlpha, icon, 0)
+      dimmedIcon = icon
+    end
+  end
+
+  ns.ApplyActionIcon(widget.texture, target.kind, state == "locked")
+  local alpha = (STATE_ALPHA[state] or 1) * (tonumber(db.brightness) or 90) / 100
+  if root._niAlpha ~= alpha then
+    root:SetAlpha(alpha)
+    root._niAlpha = alpha
+  end
+
+  if fresh then
+    ApplyLook()
+    root.label:SetText(target.name or "")
+    root:Show()
+    StartMotion()
+  end
+  if state == "ready" and target.state ~= "ready" then
+    PlayPop()
+  end
+  target.state = state
+end
+
+local ticker = CreateFrame("Frame")
+local acc = 0
+local Refresh
+
+local function OnTick(_, elapsed)
+  acc = acc + (elapsed or 0)
+  if acc < 0.16 then return end
+  acc = 0
+  Refresh()
+end
+
+Refresh = function()
+  if previewActive then return end
+  if not target.kind or not IsAllowed() then
+    HideOverlay()
+    ticker:SetScript("OnUpdate", nil)
+    return
+  end
+  ticker:SetScript("OnUpdate", OnTick)
+  local plate = SoftPlate()
+  if not plate then
+    HideOverlay()
+    return
+  end
+  ShowOverlay(plate, ReadState())
+end
+
+local function NewTarget(guid)
+  if previewActive then return end
+  HideOverlay()
+  Classify(guid)
+  Refresh()
+end
+
+------------------------------------------------------------------------
+-- Settings notifications, on-screen preview & debug output
+------------------------------------------------------------------------
+
+function ns.OnIconSettingsChanged(key)
+  if not ns.db then return end
+  if previewActive then
+    if root:IsShown() then
+      ApplyLook()
+      StartMotion()
+      local state = target.state or "ready"
+      local alpha = (STATE_ALPHA[state] or 1) * (tonumber(ns.db.brightness) or 90) / 100
+      root:SetAlpha(alpha)
+      root._niAlpha = alpha
+    end
+    return
+  end
+  if key == "enabled" or key == "kinds" or key == "onlyTrained" or key == "reset" then
+    NewTarget(target.guid)
+    return
+  end
+  if root:IsShown() then
+    local plate = target.plate
+    target.plate = nil
+    RestoreGameIcon()
+    root:Hide()
+    if plate and target.kind then
+      ShowOverlay(plate, ReadState())
+    end
+  end
+  Refresh()
+end
+
+function ns.StartPreview(kind)
+  if not ns.db then return end
+  previewToken = previewToken + 1
+  local token = previewToken
+  HideOverlay()
+  previewActive = true
+  kind = ns.ACTION_ICONS[kind] and kind or "herb"
+  target.kind = kind
+  target.name = ns.PREVIEW_SAMPLES[kind] or "Node"
+  target.state = nil
+  root:ClearAllPoints()
+  root:SetPoint("CENTER", UIParent, "CENTER", 0, 80)
+
+  local function Step(state)
+    if token ~= previewToken then return end
+    local db = ns.db
+    target.state = state
+    ns.ApplyActionIcon(widget.texture, kind, state == "locked")
+    local alpha = (STATE_ALPHA[state] or 1) * (tonumber(db.brightness) or 90) / 100
+    root:SetAlpha(alpha)
+    root._niAlpha = alpha
+    if not root:IsShown() then
+      ApplyLook()
+      root.label:SetText(target.name)
+      root:Show()
+      StartMotion()
+    end
+    if state == "ready" then PlayPop() end
+  end
+
+  Step("far")
+  if type(C_Timer) == "table" and type(C_Timer.After) == "function" then
+    C_Timer.After(1.2, function() Step("ready") end)
+    C_Timer.After(3.6, function() Step("locked") end)
+    C_Timer.After(5.0, function()
+      if token ~= previewToken then return end
+      previewActive = false
+      HideOverlay()
+      NewTarget(nil)
+    end)
+  end
+end
+
+function ns.StopPreview()
+  if not previewActive then return end
+  previewToken = previewToken + 1
+  previewActive = false
+  HideOverlay()
+  NewTarget(nil)
+end
+
+function ns.PrintDebug()
+  local cv = {}
+  for _, name in ipairs(ns.MANAGED_CVARS) do
+    local short = name:gsub("^SoftTarget", ""):gsub("^nameplate", "")
+    cv[#cv + 1] = short .. "=" .. tostring(ns.GetCVar(name))
+  end
+  local plate = SoftPlate()
+  local icon = plate and GameIcon(plate)
+  local iconVis = icon and type(icon.IsVisible) == "function" and Read(icon.IsVisible, icon) == true
+  local plateInfo = plate and ("plate=yes iconVis=" .. (iconVis and "yes" or "no")) or "plate=no"
+  local others = ns.DetectOtherAddons()
+  local otherStr = #others > 0 and (", other soft-target addons: " .. table.concat(others, ", ")) or ""
+  ns.Print((ns.db.enabled and "on" or "off")
+    .. (ns.Available() and "" or ", SoftTarget unavailable")
+    .. (inCombat and ", in combat" or "")
+    .. otherStr
+    .. ". " .. tostring(ns.statusReason)
+    .. (target.state and (" (" .. target.state .. ")") or "")
+    .. " [" .. plateInfo .. "]")
+  ns.Print("CVars: " .. table.concat(cv, " "))
+end
+
+------------------------------------------------------------------------
+-- Events
+------------------------------------------------------------------------
+
+local function ReadPlateUnitToken(plate)
+  return plate.namePlateUnitToken
+end
+
+local events = CreateFrame("Frame")
+events:RegisterEvent("VARIABLES_LOADED")
+events:RegisterEvent("PLAYER_ENTERING_WORLD")
+events:RegisterEvent("PLAYER_LOGOUT")
+events:RegisterEvent("PLAYER_SOFT_INTERACT_CHANGED")
+events:RegisterEvent("NAME_PLATE_UNIT_ADDED")
+events:RegisterEvent("NAME_PLATE_UNIT_REMOVED")
+events:RegisterEvent("PLAYER_REGEN_DISABLED")
+events:RegisterEvent("PLAYER_REGEN_ENABLED")
+events:RegisterEvent("CVAR_UPDATE")
+events:RegisterEvent("SKILL_LINES_CHANGED")
+
+local cvarReapplyQueued = false
+events:SetScript("OnEvent", function(_, event, a, b)
+  if not ns.db then return end
+  if event == "PLAYER_SOFT_INTERACT_CHANGED" then
+    NewTarget(b)
+  elseif event == "NAME_PLATE_UNIT_ADDED" then
+    if type(a) == "string" and not Secret(a) then activeUnits[a] = true end
+    if target.kind and not root:IsShown() then
+      Refresh()
+    elseif not target.kind and type(UnitIsUnit) == "function" and Read(UnitIsUnit, a, SOFT) == true then
+      NewTarget(nil)
+    end
+  elseif event == "NAME_PLATE_UNIT_REMOVED" then
+    if type(a) == "string" and not Secret(a) then activeUnits[a] = nil end
+    if target.plate and not previewActive then
+      local ok, token = pcall(ReadPlateUnitToken, target.plate)
+      if not ok or token == a then
+        HideOverlay()
+        Refresh()
+      end
+    end
+  elseif event == "PLAYER_REGEN_DISABLED" then
+    inCombat = true
+    Refresh()
+  elseif event == "PLAYER_REGEN_ENABLED" then
+    inCombat = false
+    if ns.pendingCVarApply then
+      ns.ApplyCVars()
+    end
+    Refresh()
+  elseif event == "SKILL_LINES_CHANGED" then
+    if target.guid then NewTarget(target.guid) end
+  elseif event == "CVAR_UPDATE" then
+    if type(a) == "string" and ns.MANAGED_CVARS_LOWER[a:lower()] and ns.db.enabled then
+      if not cvarReapplyQueued then
+        cvarReapplyQueued = true
+        if type(C_Timer) == "table" and type(C_Timer.After) == "function" then
+          C_Timer.After(0, function()
+            cvarReapplyQueued = false
+            ns.ApplyCVars()
+          end)
+        else
+          cvarReapplyQueued = false
+          ns.ApplyCVars()
+        end
+      end
+    end
+  elseif event == "VARIABLES_LOADED" then
+    ns.ApplyCVars()
+  elseif event == "PLAYER_ENTERING_WORLD" then
+    inCombat = (type(UnitAffectingCombat) == "function" and Read(UnitAffectingCombat, "player")) == true
+    ns.ApplyCVars()
+    NewTarget(nil)
+  elseif event == "PLAYER_LOGOUT" then
+    RestoreGameIcon()
+    ns.RestoreCVars()
+  end
+end)
+ns.eventsFrame = events
+
+function ns.OnAddonLoaded()
+  ns.ApplyCVars()
+  if type(ns.RegisterOptionsLauncher) == "function" then
+    ns.RegisterOptionsLauncher()
+  end
+end

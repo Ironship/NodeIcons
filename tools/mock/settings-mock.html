@@ -1,0 +1,863 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>NodeIcons — /ni Settings &amp; Icon States Mockup</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    color: #ffffff;
+    font-size: 12px;
+    line-height: 1.35;
+  }
+
+  .wrap {
+    width: 100%;
+    max-width: 712px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  /* Native WoW ButtonFrameTemplate chrome (matching /upt UsefulPlatesAndTooltips) */
+  .wow-win {
+    background: linear-gradient(180deg, #1b1815 0%, #11100f 100%);
+    border: 2px solid #5c5142;
+    border-radius: 6px;
+    box-shadow: inset 0 0 0 1px #2a241d, 0 8px 24px rgba(0, 0, 0, 0.55);
+    overflow: hidden;
+    color: #ffffff;
+  }
+
+  .wow-titlebar {
+    height: 28px;
+    background: linear-gradient(180deg, #3c3226 0%, #241e17 55%, #19140f 100%);
+    border-bottom: 1px solid #594d3d;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    padding: 0 32px;
+    user-select: none;
+  }
+  .wow-titlebar .title {
+    color: #ffd100;
+    font-weight: 700;
+    font-size: 13px;
+    text-shadow: 0 1px 2px #000;
+    letter-spacing: 0.2px;
+  }
+  .wow-close {
+    position: absolute;
+    right: 6px;
+    top: 4px;
+    width: 20px;
+    height: 20px;
+    border-radius: 3px;
+    border: 1px solid #7d5b2d;
+    background: linear-gradient(180deg, #8b1e1a 0%, #520d0b 100%);
+    color: #ffd97d;
+    font-weight: 700;
+    font-size: 12px;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+
+  .wow-body {
+    padding: 8px 10px 10px 10px;
+  }
+
+  /* Top enable strip (matching /upt module switch header) */
+  .switch-strip {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 2px 6px 8px 6px;
+    border-bottom: 1px solid rgba(255, 209, 0, 0.18);
+  }
+  .switch-left {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .switch-main {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    cursor: pointer;
+    font-size: 12.5px;
+    font-weight: 600;
+  }
+  .switch-status {
+    padding-left: 25px;
+    font-size: 11px;
+    color: #9e9e9e;
+  }
+  .switch-ver {
+    font-size: 11px;
+    color: #8f8f8f;
+    padding-top: 3px;
+  }
+
+  .summary-line {
+    font-size: 11px;
+    color: #e6e6e6;
+    padding: 7px 4px 8px 4px;
+  }
+
+  /* Two-column workspace: left Live Preview (256px) + right Settings */
+  .columns {
+    display: grid;
+    grid-template-columns: 252px minmax(0, 1fr);
+    gap: 10px;
+    align-items: stretch;
+  }
+  @media (max-width: 560px) {
+    .columns { grid-template-columns: 1fr; }
+  }
+
+  /* Black tooltip inset card (/upt UI.Backdrop) */
+  .inset-card {
+    background: #050505;
+    border: 1px solid #7f7f7f;
+    border-radius: 5px;
+    box-shadow: inset 0 0 0 1px #1d1d1d;
+    display: flex;
+    flex-direction: column;
+    padding: 10px 10px 10px 10px;
+  }
+  .card-title {
+    color: #ffd100;
+    font-size: 12.5px;
+    font-weight: 700;
+    padding: 0 2px 7px 2px;
+    border-bottom: 1px solid rgba(255, 209, 0, 0.18);
+    margin-bottom: 9px;
+    text-shadow: 0 1px 1px #000;
+  }
+
+  /* Dusky world scene (/upt Core/Preview.lua Scene) */
+  .world-scene {
+    position: relative;
+    height: 214px;
+    border: 1px solid #000;
+    border-radius: 2px;
+    overflow: hidden;
+    background:
+      radial-gradient(circle at 22% 76%, rgba(56, 86, 48, 0.32), transparent 52%),
+      radial-gradient(circle at 78% 68%, rgba(62, 74, 88, 0.28), transparent 50%),
+      linear-gradient(180deg, rgba(16, 24, 36, 0.85) 0%, rgba(28, 35, 26, 0.92) 55%, rgba(16, 20, 14, 0.96) 100%);
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: 1fr 1fr;
+    padding: 6px;
+  }
+  .world-scene::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background:
+      linear-gradient(180deg, rgba(0, 0, 0, 0.55) 0%, transparent 22%, transparent 74%, rgba(0, 0, 0, 0.65) 100%);
+    pointer-events: none;
+  }
+
+  .node-slot {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    border-radius: 4px;
+    transition: background 0.15s ease;
+  }
+  .node-slot:hover {
+    background: rgba(255, 255, 255, 0.04);
+  }
+  .node-plinth {
+    width: 42px;
+    height: 10px;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.45);
+    position: absolute;
+    bottom: 24px;
+  }
+  .node-holder {
+    width: 36px;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: opacity 0.15s ease, transform 0.15s ease;
+    position: relative;
+    margin-bottom: 6px;
+  }
+  .node-bob {
+    width: 36px;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .node-bob.animating {
+    animation: iconBob 2.2s ease-in-out infinite;
+  }
+  .node-icon {
+    width: 36px;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.85));
+  }
+  .node-icon.locked {
+    filter: grayscale(1) brightness(0.68) drop-shadow(0 2px 3px rgba(0, 0, 0, 0.85));
+  }
+  .node-icon.popping {
+    animation: iconPop 0.36s cubic-bezier(0.2, 0.9, 0.3, 1);
+  }
+  @keyframes iconBob {
+    0%, 100% { transform: scale(0.94); }
+    50% { transform: scale(1.06); }
+  }
+  @keyframes iconPop {
+    0% { transform: scale(1); }
+    38% { transform: scale(1.26); }
+    100% { transform: scale(1); }
+  }
+
+  .node-name {
+    font-size: 10px;
+    font-weight: 600;
+    color: #fff;
+    text-shadow: 1px 1px 1px #000;
+    line-height: 1.1;
+    margin-top: -2px;
+    min-height: 11px;
+  }
+  .node-cap {
+    font-size: 10px;
+    color: #a4a4a4;
+    margin-top: 2px;
+  }
+
+  /* Gold caps section header + hairline (/upt UI.Header) */
+  .sec-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 9px 0 6px 0;
+  }
+  .sec-head:first-child { margin-top: 0; }
+  .sec-head span {
+    color: #ffd100;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    white-space: nowrap;
+  }
+  .sec-head .rule {
+    height: 1px;
+    flex: 1;
+    background: rgba(255, 209, 0, 0.18);
+  }
+
+  /* Blizzard UIPanelButtonTemplate style */
+  .wow-btn {
+    height: 22px;
+    padding: 0 8px;
+    border-radius: 3px;
+    border: 1px solid #7f6b47;
+    background: linear-gradient(180deg, #7c1c18 0%, #4d0d0b 55%, #370908 100%);
+    color: #ffd100;
+    font-size: 11px;
+    font-weight: 600;
+    text-shadow: 0 1px 1px #000;
+    cursor: pointer;
+    box-shadow: inset 0 1px 0 rgba(255, 220, 140, 0.22);
+    white-space: nowrap;
+  }
+  .wow-btn:hover {
+    filter: brightness(1.18);
+    color: #ffffff;
+  }
+  .wow-btn.active {
+    color: #ffffff;
+    border-color: #d6b25e;
+    background: linear-gradient(180deg, #9a2720 0%, #651410 100%);
+  }
+  .wow-btn.small { height: 20px; font-size: 10.5px; padding: 0 10px; }
+
+  .try-buttons {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 5px;
+    margin-bottom: 4px;
+  }
+
+  .sim-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 6px;
+  }
+  .sim-row .label {
+    color: #ffd100;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+  }
+  .sim-row .rule {
+    height: 1px;
+    flex: 1;
+    background: rgba(255, 209, 0, 0.18);
+  }
+
+  .card-hint {
+    margin-top: auto;
+    padding-top: 8px;
+    border-top: 1px solid rgba(255, 209, 0, 0.18);
+    font-size: 10.5px;
+    color: #8f8f8f;
+    line-height: 1.35;
+  }
+
+  /* LookRows geometry in right Settings card */
+  .settings-scroll {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    flex: 1;
+  }
+  .row {
+    display: grid;
+    grid-template-columns: 148px minmax(0, 1fr);
+    align-items: center;
+    min-height: 23px;
+    padding: 0 4px;
+    gap: 8px;
+    transition: opacity 0.15s ease;
+  }
+  .row.dimmed {
+    opacity: 0.35;
+    pointer-events: none;
+  }
+  .row-label {
+    color: #ffffff;
+    font-size: 11.5px;
+  }
+
+  /* Native WoW-style checkbox */
+  .wow-check {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 17px;
+    height: 17px;
+    margin: 0;
+    border-radius: 3px;
+    border: 1px solid #8a7858;
+    background: linear-gradient(180deg, #1b1815 0%, #0d0c0a 100%);
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.9);
+    cursor: pointer;
+    position: relative;
+    flex-shrink: 0;
+  }
+  .wow-check:checked::after {
+    content: "";
+    position: absolute;
+    left: 4px;
+    top: 1px;
+    width: 5px;
+    height: 10px;
+    border: solid #ffd100;
+    border-width: 0 2.4px 2.4px 0;
+    transform: rotate(42deg);
+    filter: drop-shadow(0 1px 1px #000);
+  }
+
+  /* /upt rounded dark slider track + gold-rimmed thumb */
+  .slider-ctrl {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .wow-slider {
+    -webkit-appearance: none;
+    appearance: none;
+    flex: 1;
+    height: 6px;
+    border-radius: 4px;
+    background: #141414;
+    border: 1px solid #444;
+    outline: none;
+    cursor: pointer;
+  }
+  .wow-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 13px;
+    height: 15px;
+    border-radius: 3px;
+    border: 1px solid #b59457;
+    background: linear-gradient(180deg, #e0c383 0%, #8f6e33 100%);
+    box-shadow: 0 1px 2px #000;
+    cursor: pointer;
+  }
+  .slider-val {
+    width: 40px;
+    text-align: right;
+    font-size: 11px;
+    color: #e6e6e6;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .card-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 10px;
+    padding-top: 8px;
+    border-top: 1px solid rgba(255, 209, 0, 0.14);
+  }
+
+  /* State comparison strip below settings window */
+  .states-bar {
+    background: #0b0d0e;
+    border: 1px solid #594d3d;
+    border-radius: 6px;
+    padding: 10px 12px;
+  }
+  .states-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-top: 8px;
+  }
+  @media (max-width: 520px) {
+    .states-grid { grid-template-columns: 1fr; }
+  }
+  .state-tile {
+    background: linear-gradient(180deg, #161d17 0%, #0f1310 100%);
+    border: 1px solid #353835;
+    border-radius: 4px;
+    padding: 8px 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+  }
+  .state-icons {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-height: 34px;
+  }
+  .state-icons svg {
+    width: 26px;
+    height: 26px;
+    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.85));
+  }
+  .state-icons.far { opacity: 0.38; }
+  .state-icons.ready { opacity: 1; }
+  .state-icons.locked { opacity: 0.6; filter: grayscale(1) brightness(0.7); }
+  .state-title {
+    font-size: 11px;
+    font-weight: 700;
+    color: #ffd100;
+  }
+  .state-desc {
+    font-size: 10px;
+    color: #a4a4a4;
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <!-- Main /ni Settings Window styled after UsefulPlatesAndTooltips (/upt) -->
+  <div class="wow-win" id="win">
+    <div class="wow-titlebar">
+      <span class="title">NodeIcons</span>
+      <button class="wow-close" title="Close (Esc)" type="button">&times;</button>
+    </div>
+
+    <div class="wow-body">
+      <div class="switch-strip">
+        <div class="switch-left">
+          <label class="switch-main">
+            <input type="checkbox" class="wow-check" id="optEnabled" checked />
+            <span>Enable NodeIcons</span>
+          </label>
+          <div class="switch-status" id="statusText">Running. Walk up to a herb, vein, chest or fishing bobber.</div>
+        </div>
+        <div class="switch-ver">v0.1.0 &middot; /ni</div>
+      </div>
+
+      <div class="summary-line">
+        Shows a crisp native WoW action icon over nearby herbs, ore veins, treasure chests and your fishing bobber.
+      </div>
+
+      <div class="columns">
+        <!-- Left Pane: Live Preview -->
+        <div class="inset-card">
+          <div class="card-title">Live preview</div>
+
+          <div class="world-scene" id="scene">
+            <div class="node-slot" data-kind="herb" title="Click to test pop">
+              <div class="node-plinth"></div>
+              <div class="node-holder">
+                <div class="node-bob animating">
+                  <div class="node-icon" id="icon-herb"></div>
+                </div>
+              </div>
+              <div class="node-name">Peacebloom</div>
+              <div class="node-cap">Herbs</div>
+            </div>
+
+            <div class="node-slot" data-kind="ore" title="Click to test pop">
+              <div class="node-plinth"></div>
+              <div class="node-holder">
+                <div class="node-bob animating">
+                  <div class="node-icon" id="icon-ore"></div>
+                </div>
+              </div>
+              <div class="node-name">Copper Vein</div>
+              <div class="node-cap">Ore veins</div>
+            </div>
+
+            <div class="node-slot" data-kind="treasure" title="Click to test pop">
+              <div class="node-plinth"></div>
+              <div class="node-holder">
+                <div class="node-bob animating">
+                  <div class="node-icon" id="icon-treasure"></div>
+                </div>
+              </div>
+              <div class="node-name">Battered Chest</div>
+              <div class="node-cap">Treasure chests</div>
+            </div>
+
+            <div class="node-slot" data-kind="bobber" title="Click to test pop">
+              <div class="node-plinth"></div>
+              <div class="node-holder">
+                <div class="node-bob animating">
+                  <div class="node-icon" id="icon-bobber"></div>
+                </div>
+              </div>
+              <div class="node-name">Fishing Bobber</div>
+              <div class="node-cap">Fishing bobber</div>
+            </div>
+          </div>
+
+          <div class="sec-head">
+            <span>TRY IT</span>
+            <div class="rule"></div>
+          </div>
+          <div class="try-buttons">
+            <button type="button" class="wow-btn" data-state="far">Far</button>
+            <button type="button" class="wow-btn active" data-state="ready">In reach</button>
+            <button type="button" class="wow-btn" data-state="locked">Locked</button>
+          </div>
+
+          <div class="sim-row">
+            <span class="label">SIMULATE</span>
+            <div class="rule"></div>
+            <button type="button" class="wow-btn small" id="simBtn">Simulate</button>
+          </div>
+
+          <div class="card-hint">
+            Native WoW cursor atlases with automatic legacy &amp; profession fallbacks. Click any mock node to pop it.
+          </div>
+        </div>
+
+        <!-- Right Pane: Settings -->
+        <div class="inset-card">
+          <div class="card-title">Settings</div>
+          <div class="settings-scroll" id="settingsRows">
+            <div class="sec-head"><span>NODES</span><div class="rule"></div></div>
+            <div class="row dep"><span class="row-label">Herbs</span><input type="checkbox" class="wow-check" id="kind-herb" checked /></div>
+            <div class="row dep"><span class="row-label">Ore veins</span><input type="checkbox" class="wow-check" id="kind-ore" checked /></div>
+            <div class="row dep"><span class="row-label">Treasure chests</span><input type="checkbox" class="wow-check" id="kind-treasure" checked /></div>
+            <div class="row dep"><span class="row-label">Fishing bobber</span><input type="checkbox" class="wow-check" id="kind-bobber" checked /></div>
+
+            <div class="sec-head"><span>APPEARANCE</span><div class="rule"></div></div>
+            <div class="row dep">
+              <span class="row-label">Icon size</span>
+              <div class="slider-ctrl">
+                <input type="range" class="wow-slider" id="optSize" min="50" max="200" step="10" value="100" />
+                <span class="slider-val" id="valSize">100%</span>
+              </div>
+            </div>
+            <div class="row dep">
+              <span class="row-label">Height offset</span>
+              <div class="slider-ctrl">
+                <input type="range" class="wow-slider" id="optHeight" min="-80" max="60" step="5" value="0" />
+                <span class="slider-val" id="valHeight">0</span>
+              </div>
+            </div>
+            <div class="row dep">
+              <span class="row-label">Brightness</span>
+              <div class="slider-ctrl">
+                <input type="range" class="wow-slider" id="optBright" min="20" max="100" step="5" value="90" />
+                <span class="slider-val" id="valBright">90%</span>
+              </div>
+            </div>
+            <div class="row dep">
+              <span class="row-label">Detection range</span>
+              <div class="slider-ctrl">
+                <input type="range" class="wow-slider" id="optRange" min="5" max="15" step="1" value="15" />
+                <span class="slider-val" id="valRange">15 yd</span>
+              </div>
+            </div>
+            <div class="row dep"><span class="row-label">Show node name</span><input type="checkbox" class="wow-check" id="optLabel" /></div>
+            <div class="row dep"><span class="row-label">Hide Blizzard icon</span><input type="checkbox" class="wow-check" id="optHideBlizz" checked /></div>
+
+            <div class="sec-head"><span>ANIMATION &amp; FILTERS</span><div class="rule"></div></div>
+            <div class="row dep"><span class="row-label">Breathing pulse</span><input type="checkbox" class="wow-check" id="optAnim" checked /></div>
+            <div class="row dep"><span class="row-label">Pop when in reach</span><input type="checkbox" class="wow-check" id="optPop" checked /></div>
+            <div class="row dep"><span class="row-label">Only my professions</span><input type="checkbox" class="wow-check" id="optTrained" /></div>
+            <div class="row dep"><span class="row-label">Hide in combat</span><input type="checkbox" class="wow-check" id="optCombat" checked /></div>
+          </div>
+
+          <div class="card-footer">
+            <button type="button" class="wow-btn" id="resetBtn">Reset defaults</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Visual State Strip: Out of reach / In reach / Locked -->
+  <div class="states-bar">
+    <div class="sec-head" style="margin: 0;">
+      <span>IN-WORLD NODE STATES</span>
+      <div class="rule"></div>
+    </div>
+    <div class="states-grid">
+      <div class="state-tile">
+        <div class="state-icons far" id="strip-far"></div>
+        <div class="state-title">Out of reach (38%)</div>
+        <div class="state-desc">Soft-targeted up to 15 yd away; gently dimmed until close.</div>
+      </div>
+      <div class="state-tile">
+        <div class="state-icons ready" id="strip-ready"></div>
+        <div class="state-title">In reach (100% + pop)</div>
+        <div class="state-desc">Full brightness + 1.0 &rarr; 1.25 &rarr; 1.0 pop on separate texture region.</div>
+      </div>
+      <div class="state-tile">
+        <div class="state-icons locked" id="strip-locked"></div>
+        <div class="state-title">Locked / unable (60%)</div>
+        <div class="state-desc">Desaturated + muted grey tint when skill is too low or locked.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const SVGS = {
+  herb: `<svg viewBox="0 0 64 64" width="36" height="36" aria-label="Herb icon">
+    <defs>
+      <linearGradient id="leafG" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#9bf05b"/><stop offset="100%" stop-color="#2e7d22"/>
+      </linearGradient>
+      <radialGradient id="bloomG" cx="45%" cy="35%" r="60%">
+        <stop offset="0%" stop-color="#fff4a8"/><stop offset="55%" stop-color="#f5c638"/><stop offset="100%" stop-color="#c97a16"/>
+      </radialGradient>
+    </defs>
+    <path d="M32 56 C32 42 32 32 34 22" stroke="#3c8d2a" stroke-width="4.5" stroke-linecap="round" fill="none"/>
+    <path d="M32 44 C20 43 12 35 12 25 C22 25 30 32 32 44Z" fill="url(#leafG)" stroke="#183d13" stroke-width="2"/>
+    <path d="M33 41 C45 40 53 31 53 21 C43 22 35 30 33 41Z" fill="url(#leafG)" stroke="#183d13" stroke-width="2"/>
+    <circle cx="33" cy="18" r="10.5" fill="url(#bloomG)" stroke="#5c3608" stroke-width="2"/>
+    <circle cx="33" cy="18" r="4" fill="#fff9d6"/>
+  </svg>`,
+  ore: `<svg viewBox="0 0 64 64" width="36" height="36" aria-label="Mining pickaxe icon">
+    <defs>
+      <linearGradient id="steelG" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#eef5ff"/><stop offset="50%" stop-color="#8da2b8"/><stop offset="100%" stop-color="#3f4d5c"/>
+      </linearGradient>
+      <linearGradient id="woodG" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#c48a4b"/><stop offset="100%" stop-color="#6b3f16"/>
+      </linearGradient>
+    </defs>
+    <path d="M16 52 L44 24" stroke="url(#woodG)" stroke-width="7.5" stroke-linecap="round"/>
+    <path d="M16 52 L44 24" stroke="#381f09" stroke-width="1.5" stroke-linecap="round"/>
+    <path d="M22 14 C35 12 49 19 54 32 C46 27 38 25 32 28 C27 23 23 19 22 14Z" fill="url(#steelG)" stroke="#1f2730" stroke-width="2.2" stroke-linejoin="round"/>
+    <circle cx="40" cy="24" r="3.2" fill="#d9b263" stroke="#3b2609" stroke-width="1.5"/>
+  </svg>`,
+  treasure: `<svg viewBox="0 0 64 64" width="36" height="36" aria-label="Treasure chest icon">
+    <defs>
+      <linearGradient id="chestW" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#b87333"/><stop offset="100%" stop-color="#5e3210"/>
+      </linearGradient>
+      <linearGradient id="goldTrim" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#ffe785"/><stop offset="100%" stop-color="#b87d14"/>
+      </linearGradient>
+    </defs>
+    <rect x="10" y="24" width="44" height="28" rx="4" fill="url(#chestW)" stroke="#2b1506" stroke-width="2.2"/>
+    <path d="M10 26 C10 15 18 12 32 12 C46 12 54 15 54 26 Z" fill="#9c5c24" stroke="#2b1506" stroke-width="2.2"/>
+    <rect x="10" y="24" width="44" height="5" fill="url(#goldTrim)" stroke="#3d2605" stroke-width="1.5"/>
+    <rect x="27" y="22" width="10" height="12" rx="2" fill="url(#goldTrim)" stroke="#3d2605" stroke-width="1.6"/>
+    <circle cx="32" cy="28" r="2" fill="#2b1506"/>
+  </svg>`,
+  bobber: `<svg viewBox="0 0 64 64" width="36" height="36" aria-label="Fishing hook icon">
+    <defs>
+      <linearGradient id="hookG" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#e8f3ff"/><stop offset="55%" stop-color="#7fa4c7"/><stop offset="100%" stop-color="#35506b"/>
+      </linearGradient>
+    </defs>
+    <circle cx="38" cy="14" r="5" fill="none" stroke="url(#hookG)" stroke-width="3.5"/>
+    <path d="M38 19 L38 38 C38 48 29 53 22 49 C16 46 15 39 20 33 L25 36" fill="none" stroke="url(#hookG)" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M18 31 L27 32 L21 40 Z" fill="#cfe6ff" stroke="#21354a" stroke-width="1.5"/>
+  </svg>`
+};
+
+const STATE_ALPHA = { far: 0.38, ready: 1.0, locked: 0.60 };
+let state = "ready";
+let simTimer = null;
+
+for (const kind of Object.keys(SVGS)) {
+  document.getElementById("icon-" + kind).innerHTML = SVGS[kind];
+}
+for (const st of ["far", "ready", "locked"]) {
+  const el = document.getElementById("strip-" + st);
+  el.innerHTML = ["herb", "ore", "treasure", "bobber"].map(k => SVGS[k]).join("");
+}
+
+function popIcon(kind) {
+  if (!document.getElementById("optEnabled").checked) return;
+  if (!document.getElementById("optPop").checked) return;
+  if (!document.getElementById("kind-" + kind).checked) return;
+  const el = document.getElementById("icon-" + kind);
+  el.classList.remove("popping");
+  void el.offsetWidth;
+  el.classList.add("popping");
+}
+
+function render() {
+  const enabled = document.getElementById("optEnabled").checked;
+  const size = Number(document.getElementById("optSize").value);
+  const height = Number(document.getElementById("optHeight").value);
+  const bright = Number(document.getElementById("optBright").value);
+  const range = Number(document.getElementById("optRange").value);
+  const showLabel = document.getElementById("optLabel").checked;
+  const anim = document.getElementById("optAnim").checked;
+
+  document.getElementById("valSize").textContent = size + "%";
+  document.getElementById("valHeight").textContent = (height > 0 ? "+" : "") + height;
+  document.getElementById("valBright").textContent = bright + "%";
+  document.getElementById("valRange").textContent = range + " yd";
+  document.getElementById("statusText").textContent = enabled
+    ? "Running. Walk up to a herb, vein, chest or fishing bobber."
+    : "Switched off. Your original game CVars are restored.";
+
+  document.querySelectorAll(".row.dep").forEach(r => r.classList.toggle("dimmed", !enabled));
+
+  const scale = Math.max(0.45, Math.min(1.4, (size / 100) * 0.92));
+  const yOff = Math.max(-14, Math.min(14, -height * 0.2));
+
+  document.querySelectorAll(".node-slot").forEach(slot => {
+    const kind = slot.dataset.kind;
+    const on = enabled && document.getElementById("kind-" + kind).checked;
+    const holder = slot.querySelector(".node-holder");
+    const bob = slot.querySelector(".node-bob");
+    const icon = slot.querySelector(".node-icon");
+    const name = slot.querySelector(".node-name");
+
+    holder.style.transform = `translateY(${yOff}px) scale(${scale})`;
+    holder.style.opacity = on ? (STATE_ALPHA[state] * (bright / 100)).toFixed(3) : "0.22";
+    bob.classList.toggle("animating", on && anim);
+    icon.classList.toggle("locked", !on || state === "locked");
+    name.style.visibility = showLabel ? "visible" : "hidden";
+    name.style.opacity = on ? "1" : "0.4";
+  });
+
+  document.querySelectorAll("[data-state]").forEach(btn => {
+    btn.classList.toggle("active", btn.dataset.state === state);
+  });
+}
+
+function stopSim() {
+  if (simTimer) {
+    clearTimeout(simTimer);
+    simTimer = null;
+  }
+  document.getElementById("simBtn").textContent = "Simulate";
+}
+
+document.getElementById("simBtn").addEventListener("click", () => {
+  if (simTimer) {
+    stopSim();
+    state = "ready";
+    render();
+    return;
+  }
+  document.getElementById("simBtn").textContent = "Stop";
+  state = "far";
+  render();
+  simTimer = setTimeout(() => {
+    state = "ready";
+    render();
+    ["herb", "ore", "treasure", "bobber"].forEach(popIcon);
+    simTimer = setTimeout(() => {
+      state = "locked";
+      render();
+      simTimer = setTimeout(() => {
+        stopSim();
+        state = "ready";
+        render();
+      }, 1300);
+    }, 1800);
+  }, 1100);
+});
+
+document.querySelectorAll("[data-state]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    stopSim();
+    const prev = state;
+    state = btn.dataset.state;
+    render();
+    if (state === "ready" && prev !== "ready") {
+      ["herb", "ore", "treasure", "bobber"].forEach(popIcon);
+    }
+  });
+});
+
+document.querySelectorAll(".node-slot").forEach(slot => {
+  slot.addEventListener("click", () => popIcon(slot.dataset.kind));
+});
+
+document.querySelectorAll("#win input").forEach(inp => inp.addEventListener("input", render));
+
+document.getElementById("resetBtn").addEventListener("click", () => {
+  stopSim();
+  document.getElementById("optEnabled").checked = true;
+  ["herb", "ore", "treasure", "bobber"].forEach(k => document.getElementById("kind-" + k).checked = true);
+  document.getElementById("optSize").value = 100;
+  document.getElementById("optHeight").value = 0;
+  document.getElementById("optBright").value = 90;
+  document.getElementById("optRange").value = 15;
+  document.getElementById("optLabel").checked = false;
+  document.getElementById("optHideBlizz").checked = true;
+  document.getElementById("optAnim").checked = true;
+  document.getElementById("optPop").checked = true;
+  document.getElementById("optTrained").checked = false;
+  document.getElementById("optCombat").checked = true;
+  state = "ready";
+  render();
+});
+
+render();
+</script>
+</body>
+</html>

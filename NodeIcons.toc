@@ -1,0 +1,15 @@
+## Interface: 11509, 16001, 20506, 38002, 40402, 50504, 120105, 120107
+## Title: NodeIcons
+## Notes: Shows a clean native action icon over nearby herbs, ore veins, chests and your fishing bobber. Type /ni for settings.
+## Author: Ironship
+## Version: 0.1.0
+## Category: Professions
+## SavedVariables: NodeIconsDB
+## IconTexture: Interface\Icons\INV_Misc_Flower_02
+## AddonCompartmentFunc: NodeIcons_OnAddonCompartmentClick
+## X-Website: https://github.com/Ironship/NodeIcons
+## X-License: GPL-3.0
+
+Core.lua
+NodeIcons.lua
+UI.lua
