@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.2
+
+- Added **Lockpicking** skill display for locked treasure chests and footlockers (read from live `C_TooltipInfo.GetUnit("softinteract")` when available, with built-in Classic/Forever/TBC fallback table; color-coded against your Lockpicking skill or shown in red when too low / untrained). Unlocked chests stay clean with no Lockpicking line.
+
 ## 0.1.1
 
 - Added automatic Auction House price support for **Goldwright** (`Goldwright.ItemData` + `Goldwright.House().side`, using `mv` / `min` / `avg7` / `avg30`).

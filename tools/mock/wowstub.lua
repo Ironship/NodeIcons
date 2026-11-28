@@ -62,6 +62,7 @@ Mock = {
     inRange = nil,
     cursorTexture = nil,
     cursorAtlas = nil,
+    tooltipLines = nil,
   },
   plates = {},
   unitEquals = {},
@@ -120,11 +121,23 @@ C_SpellBook = {
   IsSpellKnown = function(id) return Mock.knownSpells[id] == true end,
 }
 
+LOCKED = "Locked"
+
+C_TooltipInfo = {
+  GetUnit = function(unit)
+    if unit == "softinteract" and Mock.soft.tooltipLines then
+      return { lines = Mock.soft.tooltipLines }
+    end
+    return nil
+  end,
+}
+
 C_Spell = {
   GetSpellName = function(id)
     if id == 2366 then return "Herbalism" end
     if id == 2575 then return "Mining" end
     if id == 7620 then return "Fishing" end
+    if id == 1804 then return "Lockpicking" end
     return nil
   end,
 }

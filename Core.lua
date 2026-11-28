@@ -3,7 +3,7 @@
 
 local ADDON, ns = ...
 ns.ADDON = ADDON
-ns.VERSION = "0.1.1"
+ns.VERSION = "0.1.2"
 
 ------------------------------------------------------------------------
 -- Safe WoW API wrappers (Retail 12.x / Forever secret-value safe)

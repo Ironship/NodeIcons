@@ -413,23 +413,23 @@ local CURSOR_KEYWORDS = {
 }
 
 local CURSOR_FILE_PATHS = {
-  { "Interface\\Cursor\\GatherHerbs",         "herb",     false },
-  { "Interface\\Cursor\\UnableGatherHerbs",   "herb",     true },
-  { "Interface\\Cursor\\Mine",                "ore",      false },
-  { "Interface\\Cursor\\UnableMine",          "ore",      true },
-  { "Interface\\Cursor\\FishingCursor",       "bobber",   false },
-  { "Interface\\Cursor\\UnableFishingCursor", "bobber",   true },
-  { "Interface\\Cursor\\Fishing",             "bobber",   false },
-  { "Interface\\Cursor\\UnableFishing",       "bobber",   true },
-  { "Interface\\Cursor\\LootAll",             "treasure", false },
-  { "Interface\\Cursor\\UnableLootAll",       "treasure", true },
-  { "Interface\\Cursor\\PickLock",            "treasure", false },
-  { "Interface\\Cursor\\UnablePickLock",      "treasure", true },
+  { "Interface\\Cursor\\GatherHerbs",         "herb",     false, false },
+  { "Interface\\Cursor\\UnableGatherHerbs",   "herb",     true,  false },
+  { "Interface\\Cursor\\Mine",                "ore",      false, false },
+  { "Interface\\Cursor\\UnableMine",          "ore",      true,  false },
+  { "Interface\\Cursor\\FishingCursor",       "bobber",   false, false },
+  { "Interface\\Cursor\\UnableFishingCursor", "bobber",   true,  false },
+  { "Interface\\Cursor\\Fishing",             "bobber",   false, false },
+  { "Interface\\Cursor\\UnableFishing",       "bobber",   true,  false },
+  { "Interface\\Cursor\\LootAll",             "treasure", false, false },
+  { "Interface\\Cursor\\UnableLootAll",       "treasure", true,  false },
+  { "Interface\\Cursor\\PickLock",            "treasure", false, true  },
+  { "Interface\\Cursor\\UnablePickLock",      "treasure", true,  true  },
 }
 
 local cursorFileIDs
 local function LookupCursorFileID(val)
-  if type(val) ~= "number" then return nil, false end
+  if type(val) ~= "number" then return nil, false, false end
   if not cursorFileIDs then
     cursorFileIDs = {}
     if type(GetFileIDFromPath) == "function" then
@@ -442,39 +442,41 @@ local function LookupCursorFileID(val)
     end
   end
   local match = cursorFileIDs[val]
-  if match then return match[2], match[3] end
-  return nil, false
+  if match then return match[2], match[3], match[4] end
+  return nil, false, false
 end
 
-local function MatchCursorText(text, kind, unable)
+local function MatchCursorText(text, kind, unable, isPickLock)
   if type(text) == "number" then
-    local fKind, fUnable = LookupCursorFileID(text)
+    local fKind, fUnable, fPick = LookupCursorFileID(text)
     if fUnable then unable = true end
+    if fPick then isPickLock = true end
     if not kind and fKind then kind = fKind end
-    return kind, unable
+    return kind, unable, isPickLock
   end
-  if type(text) ~= "string" or Secret(text) then return kind, unable end
+  if type(text) ~= "string" or Secret(text) then return kind, unable, isPickLock end
   local lower = text:lower()
   if lower:find("unable", 1, true) then unable = true end
+  if lower:find("picklock", 1, true) then isPickLock = true end
   if not kind then
     for _, rule in ipairs(CURSOR_KEYWORDS) do
       if lower:find(rule[1], 1, true) then
-        return rule[2], unable
+        return rule[2], unable, isPickLock
       end
     end
   end
-  return kind, unable
+  return kind, unable, isPickLock
 end
 
 local function ReadCursor()
-  if type(SetUnitCursorTexture) ~= "function" then return nil, false end
+  if type(SetUnitCursorTexture) ~= "function" then return nil, false, false end
   local ok, set = pcall(SetUnitCursorTexture, probe, SOFT, nil, true)
-  if not ok or set ~= true then return nil, false end
-  local kind, unable = MatchCursorText(Read(probe.GetTexture, probe), nil, false)
+  if not ok or set ~= true then return nil, false, false end
+  local kind, unable, isPickLock = MatchCursorText(Read(probe.GetTexture, probe), nil, false, false)
   if type(probe.GetAtlas) == "function" then
-    kind, unable = MatchCursorText(Read(probe.GetAtlas, probe), kind, unable)
+    kind, unable, isPickLock = MatchCursorText(Read(probe.GetAtlas, probe), kind, unable, isPickLock)
   end
-  return kind, unable
+  return kind, unable, isPickLock
 end
 
 local FISHING_SPELLS = {
@@ -515,6 +517,7 @@ local function Classify(guid)
 
   local rawName = Read(UnitName, SOFT)
   local objID = type(guid) == "string" and tonumber(guid:match("^GameObject%-%d+%-%d+%-%d+%-%d+%-(%d+)")) or nil
+  local cursorKind, _, isPickLock = ReadCursor()
   local kind = nil
   if objID == BOBBER_OBJECT_ID then
     kind = "bobber"
@@ -522,13 +525,10 @@ local function Classify(guid)
     local entry = ns.LookupNodeEntry and ns.LookupNodeEntry(objID, rawName) or nil
     if entry and entry.kind then
       kind = entry.kind
+    elseif cursorKind == "bobber" or (not cursorKind and not objID and IsFishing()) then
+      kind = "bobber"
     else
-      local cursorKind = ReadCursor()
-      if cursorKind == "bobber" or (not cursorKind and not objID and IsFishing()) then
-        kind = "bobber"
-      else
-        kind = cursorKind
-      end
+      kind = cursorKind
     end
   end
 
@@ -548,7 +548,7 @@ local function Classify(guid)
   end
 
   target.kind = kind
-  target.details = ns.GetNodeDetails and ns.GetNodeDetails(kind, objID, target.name) or nil
+  target.details = ns.GetNodeDetails and ns.GetNodeDetails(kind, objID, target.name, { isPickLock = isPickLock }) or nil
   ns.statusReason = "active: " .. tostring(rawName or kind) .. " [" .. kind .. "]"
 end
 

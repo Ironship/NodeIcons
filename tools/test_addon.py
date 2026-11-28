@@ -323,6 +323,57 @@ def main():
     check("Bay of Storms subzone overrides Azshara to 330", nsv.target.details.need, 330)
     check("bobber label updated to Fishing 330", "Fishing 330" in u(ovv.label._text), True)
 
+    # Locked vs unlocked chests (Lockpicking skill)
+    lua_val.execute("""
+        Mock.soft.guid = "GameObject-0-1-0-1-2843-00020"
+        Mock.soft.name = "Battered Chest"
+        Mock.soft.cursorAtlas = "Cursor_LootAll_64"
+        Mock.soft.tooltipLines = nil
+        Mock.soft.inRange = true
+        Mock.fire("PLAYER_SOFT_INTERACT_CHANGED", nil, Mock.soft.guid)
+    """)
+    check("unlocked chest has no lockpicking skill", nsv.target.details.need, None)
+    check("unlocked chest is not marked locked", nsv.target.details.locked, False)
+
+    # Same chest when locked (PickLock cursor, non-Rogue without skill 633 -> red + tooLow)
+    lua_val.execute("""
+        Mock.soft.cursorAtlas = "Cursor_UnablePickLock_64"
+        Mock.fire("PLAYER_SOFT_INTERACT_CHANGED", nil, Mock.soft.guid)
+    """)
+    check("locked Battered Chest shows Lockpicking 25", (u(nsv.target.details.skillName), nsv.target.details.need), ("Lockpicking", 25))
+    check("non-Rogue on locked chest gets red + locked", (nsv.target.details.tooLow, u(nsv.target.details.colorHex)), (True, "ff4040"))
+    check("locked chest label includes Lockpicking 25", "Lockpicking 25" in u(ovv.label._text), True)
+
+    # Rogue with Lockpicking 200 on a chest whose tooltip reports Requires Lockpicking (175) -> orange/yellow, ready!
+    lua_val.execute("""
+        Mock.skills[633] = { name = "Lockpicking", rank = 200, modifier = 0 }
+        Mock.soft.guid = "GameObject-0-1-0-1-999999-00021"
+        Mock.soft.name = "Mysterious Strongbox"
+        Mock.soft.cursorAtlas = "Cursor_PickLock_64"
+        Mock.soft.tooltipLines = {
+            { leftText = "Mysterious Strongbox" },
+            { leftText = "Locked" },
+            { leftText = "Requires Lockpicking (175)" },
+        }
+        Mock.fire("PLAYER_SOFT_INTERACT_CHANGED", nil, Mock.soft.guid)
+    """)
+    check("live tooltip reads exact Lockpicking 175", nsv.target.details.need, 175)
+    check("Rogue 200 >= 175 is not tooLow", nsv.target.details.tooLow, False)
+    check("Rogue 200 on 175 chest is orange", u(nsv.target.details.colorHex), "ff8040")
+    check("live tooltip chest label shows Lockpicking 175", "Lockpicking 175" in u(ovv.label._text), True)
+
+    # Always-locked footlocker (Mossy Footlocker 179493 -> 175) with Rogue 150 -> tooLow + red!
+    lua_val.execute("""
+        Mock.skills[633] = { name = "Lockpicking", rank = 150, modifier = 0 }
+        Mock.soft.guid = "GameObject-0-1-0-1-179493-00022"
+        Mock.soft.name = "Mossy Footlocker"
+        Mock.soft.cursorAtlas = "Cursor_LootAll_64"
+        Mock.soft.tooltipLines = nil
+        Mock.fire("PLAYER_SOFT_INTERACT_CHANGED", nil, Mock.soft.guid)
+    """)
+    check("Mossy Footlocker always requires Lockpicking 175", nsv.target.details.need, 175)
+    check("Rogue 150 < 175 marked tooLow + red", (nsv.target.details.tooLow, u(nsv.target.details.colorHex)), (True, "ff4040"))
+
     # Goldwright market data pack & live scan support
     lua_gw = new_runtime("""
         Auctionator = nil

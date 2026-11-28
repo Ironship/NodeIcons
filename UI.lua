@@ -602,7 +602,8 @@ local SAMPLE_PRICES = {
 }
 
 local function BuildPreviewDetails(kind, sampleName, locked)
-  local d = ns.GetNodeDetails and ns.GetNodeDetails(kind, nil, sampleName) or {}
+  local opts = { skipTooltip = true, isPickLock = (kind == "treasure" and locked) }
+  local d = ns.GetNodeDetails and ns.GetNodeDetails(kind, nil, sampleName, opts) or {}
   if kind == "bobber" and not d.need then
     d.skillName = ns.GetSkillLabel and ns.GetSkillLabel("fish") or "Fishing"
     d.need = 205
@@ -909,7 +910,7 @@ local function BuildSettingsPane(area)
   y = place(CheckRow(content, "Show required skill",
     function() return ns.db.showSkill end,
     function(v) ns.Set("showSkill", v) end,
-    { tooltip = "Displays the required Herbalism/Mining skill for the node, or the required Fishing skill for your current zone, colored by your skill level.", enabledIf = enabledCheck }), y)
+    { tooltip = "Displays the required Herbalism/Mining skill, Lockpicking skill for locked chests, or Fishing skill for your current zone, colored by your skill level.", enabledIf = enabledCheck }), y)
   y = place(CheckRow(content, "Show auction value",
     function() return ns.db.showValue end,
     function(v) ns.Set("showValue", v) end,

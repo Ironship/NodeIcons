@@ -156,24 +156,27 @@ end
 ------------------------------------------------------------------------
 
 local SKILL_LINE_ID = {
-  herb   = 182, -- Herbalism
-  ore    = 186, -- Mining
-  fish   = 356, -- Fishing
-  bobber = 356, -- Fishing
+  herb        = 182, -- Herbalism
+  ore         = 186, -- Mining
+  fish        = 356, -- Fishing
+  bobber      = 356, -- Fishing
+  lockpicking = 633, -- Lockpicking
 }
 
 local SKILL_LABEL = {
-  herb   = "Herbalism",
-  ore    = "Mining",
-  fish   = "Fishing",
-  bobber = "Fishing",
+  herb        = "Herbalism",
+  ore         = "Mining",
+  fish        = "Fishing",
+  bobber      = "Fishing",
+  lockpicking = "Lockpicking",
 }
 
 local SKILL_FALLBACK_SPELL = {
-  herb   = 2366,
-  ore    = 2575,
-  fish   = 7620,
-  bobber = 7620,
+  herb        = 2366,
+  ore         = 2575,
+  fish        = 7620,
+  bobber      = 7620,
+  lockpicking = 1804,
 }
 
 local function LocalizedSkillName(kind)
@@ -269,12 +272,13 @@ local function NormalizeName(name)
   return s
 end
 
-local function AddNode(kind, names, ids, itemID, levels)
+local function AddNode(kind, names, ids, itemID, levels, alwaysLocked)
   local entry = {
     kind = kind,
     item = itemID,
     levels = levels,
     minSkill = levels and levels[1] or nil,
+    alwaysLocked = alwaysLocked and true or false,
   }
   if type(ids) == "table" then
     for _, id in ipairs(ids) do
@@ -422,6 +426,28 @@ AddNode("fish", "Stonescale Eel Swarm", { 180712 }, 13422, nil)
 AddNode("fish", "Sagefish School", { 180656, 180663 }, 21071, nil)
 AddNode("fish", "Greater Sagefish School", { 180684 }, 21153, nil)
 AddNode("fish", "School of Deviate Fish", { 180658 }, 6522, nil)
+
+-- Locked chests & Rogue lockpicking footlockers
+-- alwaysLocked = true for footlockers/practice boxes; false for world chests that may spawn unlocked
+AddNode("treasure", "Practice Lockbox", { 178244, 178245, 178246 }, nil, { 1, 50, 75, 100 }, true)
+AddNode("treasure", "Buccaneer's Strongbox", { 123330, 123331, 123332, 123333 }, nil, { 1, 50, 75, 100 }, true)
+AddNode("treasure", "Alliance Strongbox", { 3714, 105570 }, nil, { 1, 50, 75, 100 }, true)
+AddNode("treasure", "Battered Footlocker", { 179486, 179488, 179490 }, nil, { 70, 110, 135, 170 }, true)
+AddNode("treasure", "Waterlogged Footlocker", { 179487, 179489, 179491 }, nil, { 70, 110, 135, 170 }, true)
+AddNode("treasure", "Dented Footlocker", { 179492, 179494, 179496 }, nil, { 110, 150, 175, 210 }, true)
+AddNode("treasure", "Mossy Footlocker", { 179493, 179497 }, nil, { 175, 215, 240, 275 }, true)
+AddNode("treasure", "Scarlet Footlocker", { 179498 }, nil, { 175, 215, 240, 275 }, true)
+AddNode("treasure", "Wicker Chest", { 184740 }, nil, { 300, 325, 350, 375 }, true)
+AddNode("treasure", "Dented Footlocker (Outland)", { 184793 }, nil, { 300, 325, 350, 375 }, true)
+AddNode("treasure", { "Battered Chest", "Large Battered Chest" }, { 2843, 2849, 75293, 106318, 106319 }, nil, { 25, 65, 90, 125 }, false)
+AddNode("treasure", { "Solid Chest", "Large Solid Chest" },
+  { 2850, 2852, 2855, 2857, 4149, 74448, 75298, 75299, 75300, 153451, 153453, 153454, 153461, 153462, 153463, 153464 },
+  nil, { 100, 140, 165, 200 }, false)
+AddNode("treasure", "Large Iron Bound Chest", { 74447, 75295, 75296, 75297, 153465 }, nil, { 175, 215, 240, 275 }, false)
+AddNode("treasure", "Large Mithril Bound Chest", { 131978, 153468, 153469 }, nil, { 225, 265, 290, 325 }, false)
+AddNode("treasure", "Dented Chest", { 626718, 626752 }, nil, { 100 }, false)
+AddNode("treasure", "Fel Iron Chest", { 181798, 181800, 181802, 181804 }, nil, { 300, 325, 350, 375 }, false)
+AddNode("treasure", "Adamantite Bound Chest", { 181806 }, nil, { 325, 350, 375, 400 }, false)
 
 ------------------------------------------------------------------------
 -- Zone-based Fishing required skill (UiMapID + localized/English fallback)
@@ -720,20 +746,55 @@ function ns.LookupNodeEntry(objID, rawName)
   return nil
 end
 
+-- Reads Lockpicking requirement directly from WoW's softinteract tooltip when available
+-- (handles any locked chest across all expansions and locales with exact server values).
+local function ReadTooltipLockInfo()
+  if type(C_TooltipInfo) ~= "table" or type(C_TooltipInfo.GetUnit) ~= "function" then
+    return false, nil
+  end
+  local data = Read(C_TooltipInfo.GetUnit, "softinteract")
+  if type(data) ~= "table" or type(data.lines) ~= "table" then
+    return false, nil
+  end
+  local lockedWord = type(LOCKED) == "string" and LOCKED:lower() or "locked"
+  local lockSkillName = LocalizedSkillName("lockpicking")
+  local lockSkillLower = lockSkillName and lockSkillName:lower() or "lockpicking"
+  local isLocked, reqSkill = false, nil
+  for _, line in ipairs(data.lines) do
+    local txt = type(line) == "table" and line.leftText or nil
+    if type(txt) == "string" and not Secret(txt) then
+      local low = txt:lower()
+      if low == lockedWord or low:find(lockedWord, 1, true) then
+        isLocked = true
+      end
+      if low:find(lockSkillLower, 1, true) or low:find("lockpicking", 1, true) then
+        local num = tonumber(txt:match("(%d+)"))
+        if num and num > 0 then
+          reqSkill = num
+          isLocked = true
+        end
+      end
+    end
+  end
+  return isLocked, reqSkill
+end
+
 -- Returns a structured info table for a targeted node:
 --   {
---     skillName = "Herbalism" | "Mining" | "Fishing" | nil,
+--     skillName = "Herbalism" | "Mining" | "Fishing" | "Lockpicking" | nil,
 --     need      = number | nil,
 --     noMiss    = number | nil, -- fishing 0% get-away threshold
 --     have      = number | nil,
 --     tooLow    = boolean,
+--     locked    = boolean,      -- true for locked chests
 --     colorHex  = "ff4040" | ...,
 --     itemID    = number | nil,
 --     price     = number | nil, -- copper from AH addon
 --     priceText = string | nil, -- formatted with coin icons
 --     zoneName  = string | nil, -- for fishing
 --   }
-function ns.GetNodeDetails(kind, objID, rawName)
+function ns.GetNodeDetails(kind, objID, rawName, opts)
+  opts = opts or {}
   local entry = ns.LookupNodeEntry(objID, rawName)
   local out = {
     skillName = nil,
@@ -741,6 +802,7 @@ function ns.GetNodeDetails(kind, objID, rawName)
     noMiss = nil,
     have = nil,
     tooLow = false,
+    locked = false,
     colorHex = DIFF_HEX.gold,
     itemID = entry and entry.item or nil,
     price = nil,
@@ -767,6 +829,39 @@ function ns.GetNodeDetails(kind, objID, rawName)
       out.tooLow = (type(out.have) == "number" and out.need and out.have < out.need) or false
       out.colorHex = DifficultyHex(out.have, entry.levels, nil)
     end
+  elseif kind == "treasure" then
+    local tipLocked, tipReq = false, nil
+    if not opts.skipTooltip then
+      tipLocked, tipReq = ReadTooltipLockInfo()
+    end
+    local isLocked = (opts.isPickLock == true) or tipLocked or (entry and entry.alwaysLocked == true) or false
+    if isLocked then
+      out.locked = true
+      out.skillName = LocalizedSkillName("lockpicking")
+      out.have = ns.GetPlayerSkillRank("lockpicking")
+      local levels = entry and entry.levels or nil
+      if tipReq then
+        out.need = tipReq
+        if not levels or levels[1] ~= tipReq then
+          levels = { tipReq, tipReq + 40, tipReq + 65, tipReq + 100 }
+        end
+      elseif levels then
+        out.need = levels[1]
+      end
+      if out.need then
+        if type(out.have) == "number" then
+          out.tooLow = out.have < out.need
+          out.colorHex = DifficultyHex(out.have, levels, nil)
+        else
+          -- Character has no Lockpicking skill (non-Rogue)
+          out.tooLow = true
+          out.colorHex = DIFF_HEX.red
+        end
+      else
+        out.tooLow = type(out.have) ~= "number"
+        out.colorHex = out.tooLow and DIFF_HEX.red or DIFF_HEX.gold
+      end
+    end
   end
 
   if not out.itemID and (kind == "herb" or kind == "ore") and type(rawName) == "string" then
@@ -788,15 +883,21 @@ end
 function ns.BuildOverlayText(name, details, showLabel, showSkill, showValue)
   local lines = {}
   if showLabel and type(name) == "string" and name ~= "" then
-    if details and details.colorHex and details.need then
+    if details and details.colorHex and (details.need or details.locked) then
       lines[#lines + 1] = "|cff" .. details.colorHex .. name .. "|r"
     else
       lines[#lines + 1] = name
     end
   end
-  if showSkill and details and details.need and details.skillName then
-    local hex = details.colorHex or DIFF_HEX.gold
-    lines[#lines + 1] = "|cff" .. hex .. details.skillName .. " " .. tostring(details.need) .. "|r"
+  if showSkill and details then
+    if details.need and details.skillName then
+      local hex = details.colorHex or DIFF_HEX.gold
+      lines[#lines + 1] = "|cff" .. hex .. details.skillName .. " " .. tostring(details.need) .. "|r"
+    elseif details.locked then
+      local hex = details.colorHex or DIFF_HEX.red
+      local lockedWord = type(LOCKED) == "string" and LOCKED or "Locked"
+      lines[#lines + 1] = "|cff" .. hex .. lockedWord .. "|r"
+    end
   end
   if showValue and details and details.priceText then
     lines[#lines + 1] = details.priceText
