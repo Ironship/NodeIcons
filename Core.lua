@@ -63,18 +63,18 @@ local DEFAULTS = {
     bobber = true,
   },
   size = 100,              -- 50..200 (%)
-  height = 0,              -- -80..60 (px vertical offset)
-  brightness = 90,         -- 20..100 (%)
+  height = 5,              -- -80..60 (px vertical offset)
+  brightness = 100,        -- 20..100 (%)
   range = 15,              -- 5..15 (yd)
-  animate = true,          -- gentle breathing pulse on icon frame
-  popOnReady = true,       -- quick scale-pop on icon texture when entering reach
-  showLabel = false,       -- show node name underneath the icon
+  animate = true,          -- gentle breathing pulse on icon
+  popOnReady = true,       -- quick scale-pop when entering reach
+  showLabel = true,        -- show node name underneath the icon
   showSkill = true,        -- show required profession skill (zone-based for fishing)
   showValue = true,        -- show auction house value (Auctionator / TSM / etc.)
   hideBlizzardIcon = true, -- hide Blizzard's default SoftTargetFrame icon while active
-  onlyTrained = false,     -- hide herb/ore icons when character lacks the profession
+  onlyTrained = true,      -- hide herb/ore icons when character lacks the profession
   hideInCombat = true,     -- hide icons while in combat
-  hideInInstances = false, -- hide icons inside dungeons/raids/arenas/BGs
+  hideInInstances = true,  -- hide icons inside dungeons/raids/arenas/BGs
 }
 ns.DEFAULTS = DEFAULTS
 

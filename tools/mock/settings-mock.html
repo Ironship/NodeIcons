@@ -635,15 +635,15 @@
             <div class="row dep">
               <span class="row-label">Height offset</span>
               <div class="slider-ctrl">
-                <input type="range" class="wow-slider" id="optHeight" min="-80" max="60" step="5" value="0" />
-                <span class="slider-val" id="valHeight">0</span>
+                <input type="range" class="wow-slider" id="optHeight" min="-80" max="60" step="5" value="5" />
+                <span class="slider-val" id="valHeight">+5</span>
               </div>
             </div>
             <div class="row dep">
               <span class="row-label">Brightness</span>
               <div class="slider-ctrl">
-                <input type="range" class="wow-slider" id="optBright" min="20" max="100" step="5" value="90" />
-                <span class="slider-val" id="valBright">90%</span>
+                <input type="range" class="wow-slider" id="optBright" min="20" max="100" step="5" value="100" />
+                <span class="slider-val" id="valBright">100%</span>
               </div>
             </div>
             <div class="row dep">
@@ -653,7 +653,7 @@
                 <span class="slider-val" id="valRange">15 yd</span>
               </div>
             </div>
-            <div class="row dep"><span class="row-label">Show node name</span><input type="checkbox" class="wow-check" id="optLabel" /></div>
+            <div class="row dep"><span class="row-label">Show node name</span><input type="checkbox" class="wow-check" id="optLabel" checked /></div>
             <div class="row dep"><span class="row-label">Show required skill</span><input type="checkbox" class="wow-check" id="optSkill" checked /></div>
             <div class="row dep"><span class="row-label">Show auction value</span><input type="checkbox" class="wow-check" id="optValue" checked /></div>
             <div class="row dep"><span class="row-label">Hide Blizzard icon</span><input type="checkbox" class="wow-check" id="optHideBlizz" checked /></div>
@@ -661,7 +661,7 @@
             <div class="sec-head"><span>ANIMATION &amp; FILTERS</span><div class="rule"></div></div>
             <div class="row dep"><span class="row-label">Breathing pulse</span><input type="checkbox" class="wow-check" id="optAnim" checked /></div>
             <div class="row dep"><span class="row-label">Pop when in reach</span><input type="checkbox" class="wow-check" id="optPop" checked /></div>
-            <div class="row dep"><span class="row-label">Only my professions</span><input type="checkbox" class="wow-check" id="optTrained" /></div>
+            <div class="row dep"><span class="row-label">Only my professions</span><input type="checkbox" class="wow-check" id="optTrained" checked /></div>
             <div class="row dep"><span class="row-label">Hide in combat</span><input type="checkbox" class="wow-check" id="optCombat" checked /></div>
           </div>
 
@@ -917,16 +917,16 @@ document.getElementById("resetBtn").addEventListener("click", () => {
   document.getElementById("optEnabled").checked = true;
   ["herb", "ore", "treasure", "bobber"].forEach(k => document.getElementById("kind-" + k).checked = true);
   document.getElementById("optSize").value = 100;
-  document.getElementById("optHeight").value = 0;
-  document.getElementById("optBright").value = 90;
+  document.getElementById("optHeight").value = 5;
+  document.getElementById("optBright").value = 100;
   document.getElementById("optRange").value = 15;
-  document.getElementById("optLabel").checked = false;
+  document.getElementById("optLabel").checked = true;
   document.getElementById("optSkill").checked = true;
   document.getElementById("optValue").checked = true;
   document.getElementById("optHideBlizz").checked = true;
   document.getElementById("optAnim").checked = true;
   document.getElementById("optPop").checked = true;
-  document.getElementById("optTrained").checked = false;
+  document.getElementById("optTrained").checked = true;
   document.getElementById("optCombat").checked = true;
   document.getElementById("zoneSelect").value = "205";
   state = "ready";

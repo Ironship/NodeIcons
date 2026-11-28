@@ -114,57 +114,137 @@ function ns.ApplyActionIcon(tex, kind, locked)
 end
 
 ------------------------------------------------------------------------
--- Scale animation helper (modern SetScaleFrom/To + legacy SetScale)
+-- Bounded OnUpdate icon animation (breathing pulse + in-reach pop)
 ------------------------------------------------------------------------
 
-local function MakeScaleAnim(group, from, to, duration)
-  local anim = group:CreateAnimation("Scale")
-  if type(anim.SetScaleFrom) == "function" then
-    anim:SetScaleFrom(from, from)
-    anim:SetScaleTo(to, to)
-  else
-    anim:SetScale(to / from, to / from)
-  end
-  anim:SetDuration(duration)
-  return anim
-end
-ns.MakeScaleAnim = MakeScaleAnim
-
--- Builds a reusable animated icon widget (used both in-world and in Live Preview).
--- Keeps idle breathing (`iconBob`) on `iconFrame` and reach pop (`iconPop`) on `actionIcon`
--- so the two scale animations operate on separate regions and never fight or snap.
+-- Drives both breathing (0.94..1.06) and reach-pop (1.0 -> 1.25 -> 1.0) directly
+-- via Texture:SetSize on a centered texture. Avoids WoW Scale AnimationGroups on
+-- Frames, which can compound/explode into giant or microscopic sizes in-game.
 function ns.CreateIconWidget(parent, size)
-  local px = size or 40
+  local basePx = math.max(12, math.min(128, tonumber(size) or 40))
   local iconFrame = CreateFrame("Frame", nil, parent)
-  iconFrame:SetSize(px, px)
+  iconFrame:SetSize(basePx, basePx)
   iconFrame:SetPoint("CENTER", parent, "CENTER", 0, 0)
 
   local actionIcon = iconFrame:CreateTexture(nil, "ARTWORK", nil, 4)
   actionIcon:SetBlendMode("BLEND")
-  actionIcon:SetAllPoints(iconFrame)
+  actionIcon:SetPoint("CENTER", iconFrame, "CENTER", 0, 0)
+  actionIcon:SetSize(basePx, basePx)
   if type(actionIcon.SetSnapToPixelGrid) == "function" then
     actionIcon:SetSnapToPixelGrid(false)
     actionIcon:SetTexelSnappingBias(0)
   end
 
-  local iconBob = iconFrame:CreateAnimationGroup()
-  iconBob:SetLooping("BOUNCE")
-  MakeScaleAnim(iconBob, 0.94, 1.06, 1.1):SetSmoothing("IN_OUT")
+  local bobActive = false
+  local bobPhase = 0
+  local popActive = false
+  local popElapsed = 0
 
-  local iconPop = actionIcon:CreateAnimationGroup()
-  local popUp = MakeScaleAnim(iconPop, 1, 1.25, 0.14)
-  popUp:SetOrder(1)
-  popUp:SetSmoothing("OUT")
-  local popDown = MakeScaleAnim(iconPop, 1.25, 1, 0.22)
-  popDown:SetOrder(2)
-  popDown:SetSmoothing("IN_OUT")
+  local function ApplySize()
+    local bobScale = bobActive and (1 + 0.06 * math.sin(bobPhase)) or 1
+    local popScale = 1
+    if popActive then
+      if popElapsed < 0.14 then
+        local p = popElapsed / 0.14
+        popScale = 1 + 0.25 * (1 - (1 - p) * (1 - p))
+      elseif popElapsed < 0.36 then
+        local p = (popElapsed - 0.14) / 0.22
+        local smooth = p * p * (3 - 2 * p)
+        popScale = 1 + 0.25 * (1 - smooth)
+      else
+        popActive = false
+        popElapsed = 0
+        popScale = 1
+      end
+    end
+    local total = math.max(0.85, math.min(1.35, bobScale * popScale))
+    local px = basePx * total
+    actionIcon:SetSize(px, px)
+  end
 
-  return {
+  local function OnUpdate(_, elapsed)
+    local dt = math.min(0.1, math.max(0, tonumber(elapsed) or 0))
+    if bobActive then
+      bobPhase = (bobPhase + dt * (math.pi / 1.1)) % (math.pi * 2)
+    end
+    if popActive then
+      popElapsed = popElapsed + dt
+    end
+    ApplySize()
+    if not bobActive and not popActive then
+      iconFrame:SetScript("OnUpdate", nil)
+    end
+  end
+
+  local function SyncDriver()
+    if bobActive or popActive then
+      iconFrame:SetScript("OnUpdate", OnUpdate)
+    else
+      iconFrame:SetScript("OnUpdate", nil)
+      ApplySize()
+    end
+  end
+
+  iconFrame:SetScript("OnHide", function()
+    bobActive = false
+    popActive = false
+    bobPhase = 0
+    popElapsed = 0
+    SyncDriver()
+  end)
+
+  local bob = { _playCount = 0 }
+  function bob:Play()
+    if not bobActive then
+      bobActive = true
+      bobPhase = 0
+      self._playCount = self._playCount + 1
+      ApplySize()
+      SyncDriver()
+    end
+  end
+  function bob:Stop()
+    bobActive = false
+    bobPhase = 0
+    SyncDriver()
+  end
+  function bob:IsPlaying()
+    return bobActive
+  end
+
+  local pop = { _playCount = 0 }
+  function pop:Play()
+    popActive = true
+    popElapsed = 0
+    self._playCount = self._playCount + 1
+    ApplySize()
+    SyncDriver()
+  end
+  function pop:Stop()
+    popActive = false
+    popElapsed = 0
+    SyncDriver()
+  end
+  function pop:IsPlaying()
+    return popActive
+  end
+
+  local w = {
     frame = iconFrame,
     texture = actionIcon,
-    bob = iconBob,
-    pop = iconPop,
+    bob = bob,
+    pop = pop,
+    step = OnUpdate,
   }
+  function w:SetBaseSize(px)
+    basePx = math.max(12, math.min(128, tonumber(px) or 40))
+    iconFrame:SetSize(basePx, basePx)
+    ApplySize()
+  end
+  function w:GetBaseSize()
+    return basePx
+  end
+  return w
 end
 
 ------------------------------------------------------------------------
@@ -201,6 +281,7 @@ ns.overlay = {
   host = host,
   root = root,
   art = art,
+  widget = widget,
   iconFrame = widget.frame,
   actionIcon = widget.texture,
   iconBob = widget.bob,
@@ -254,7 +335,7 @@ end
 local function ApplyLook()
   local db = ns.db
   local scale = math.max(0.3, (tonumber(db.size) or 100) / 100)
-  art:SetScale(scale)
+  widget:SetBaseSize(40 * scale)
   root.label:ClearAllPoints()
   root.label:SetPoint("TOP", root, "CENTER", 0, -10 - 18 * scale)
   UpdateOverlayLabel()
@@ -521,7 +602,7 @@ local function ShowOverlay(plate, state)
   end
 
   ns.ApplyActionIcon(widget.texture, target.kind, state == "locked")
-  local alpha = (STATE_ALPHA[state] or 1) * (tonumber(db.brightness) or 90) / 100
+  local alpha = (STATE_ALPHA[state] or 1) * (tonumber(db.brightness) or 100) / 100
   if root._niAlpha ~= alpha then
     root:SetAlpha(alpha)
     root._niAlpha = alpha
@@ -583,7 +664,7 @@ function ns.OnIconSettingsChanged(key)
       ApplyLook()
       StartMotion()
       local state = target.state or "ready"
-      local alpha = (STATE_ALPHA[state] or 1) * (tonumber(ns.db.brightness) or 90) / 100
+      local alpha = (STATE_ALPHA[state] or 1) * (tonumber(ns.db.brightness) or 100) / 100
       root:SetAlpha(alpha)
       root._niAlpha = alpha
     end
@@ -634,7 +715,7 @@ function ns.StartPreview(kind)
       if state == "locked" then target.details.colorHex = "ff4040" end
     end
     ns.ApplyActionIcon(widget.texture, kind, state == "locked")
-    local alpha = (STATE_ALPHA[state] or 1) * (tonumber(db.brightness) or 90) / 100
+    local alpha = (STATE_ALPHA[state] or 1) * (tonumber(db.brightness) or 100) / 100
     root:SetAlpha(alpha)
     root._niAlpha = alpha
     UpdateOverlayLabel()
@@ -686,6 +767,12 @@ function ns.PrintDebug()
     .. ". " .. tostring(ns.statusReason)
     .. (target.state and (" (" .. target.state .. ")") or "")
     .. " [" .. plateInfo .. "]")
+  local icons = {}
+  for _, k in ipairs({ "herb", "ore", "treasure", "bobber" }) do
+    local res = ns.ResolveActionIcon(k)
+    icons[#icons + 1] = k .. "=" .. tostring(res.atlas or res.file)
+  end
+  ns.Print("Icons: " .. table.concat(icons, " "))
   ns.Print("CVars: " .. table.concat(cv, " "))
 end
 

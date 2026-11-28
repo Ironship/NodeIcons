@@ -298,6 +298,7 @@ local function CreateWorldScene(parent, width, height)
   local okTpl, scene = pcall(CreateFrame, "Frame", nil, parent, "BackdropTemplate")
   if not okTpl or type(scene) ~= "table" then scene = CreateFrame("Frame", nil, parent) end
   scene:SetSize(width, height)
+  if type(scene.SetClipsChildren) == "function" then scene:SetClipsChildren(true) end
   if type(scene.SetBackdrop) == "function" then
     scene:SetBackdrop({ edgeFile = WHITE, edgeSize = 1 })
     scene:SetBackdropBorderColor(0, 0, 0, 1)
@@ -621,7 +622,7 @@ local function RefreshPreview()
   local db = ns.db
   local scale = math.max(0.4, math.min(1.45, (tonumber(db.size) or 100) / 100 * 0.85))
   local yOff = math.max(-22, math.min(22, (tonumber(db.height) or 0) * 0.25))
-  local bright = (tonumber(db.brightness) or 90) / 100
+  local bright = (tonumber(db.brightness) or 100) / 100
   local stateAlpha = (ns.STATE_ALPHA and ns.STATE_ALPHA[previewState]) or 1
   local locked = previewState == "locked"
 
@@ -629,7 +630,7 @@ local function RefreshPreview()
     local enabled = db.enabled and ns.IsKindEnabled(item.kind)
     item.holder:ClearAllPoints()
     item.holder:SetPoint("CENTER", item.slot, "CENTER", 0, 14 + yOff)
-    item.holder:SetScale(scale)
+    item.widget:SetBaseSize(34 * scale)
     ns.ApplyActionIcon(item.widget.texture, item.kind, locked or not enabled)
     item.holder:SetAlpha(enabled and (stateAlpha * bright) or 0.22)
 

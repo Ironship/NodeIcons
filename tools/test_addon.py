@@ -66,14 +66,30 @@ def main():
     check("overlay host is direct child of UIParent", lua.eval("Mock.ns.overlay.host:GetParent() == UIParent"), True)
     check("overlay root parented to host, not UIParent", lua.eval("Mock.ns.overlay.root:GetParent() == Mock.ns.overlay.host"), True)
 
-    # Separate animation regions & sub-pixel crispness (PR #13 fix)
-    check("iconBob runs on iconFrame", lua.eval("Mock.ns.overlay.iconBob._region == Mock.ns.overlay.iconFrame"), True)
-    check("iconPop runs on actionIcon", lua.eval("Mock.ns.overlay.iconPop._region == Mock.ns.overlay.actionIcon"), True)
-    check("iconBob and iconPop on distinct regions", lua.eval("Mock.ns.overlay.iconBob._region ~= Mock.ns.overlay.iconPop._region"), True)
+    # Bounded OnUpdate animation (never compounds or explodes) & sub-pixel crispness
     check("SetSnapToPixelGrid disabled", ov.actionIcon._snapToPixelGrid, False)
     check("SetTexelSnappingBias zero", ov.actionIcon._texelSnappingBias, 0)
-    check("iconPop order1 modern scale 1 -> 1.25", (ov.iconPop._anims[1]._fromX, ov.iconPop._anims[1]._toX), (1, 1.25))
-    check("iconPop order2 modern scale 1.25 -> 1", (ov.iconPop._anims[2]._fromX, ov.iconPop._anims[2]._toX), (1.25, 1))
+    lua.execute("""
+        local w = Mock.ns.overlay.widget
+        w:SetBaseSize(40)
+        w.bob:Play()
+        w.pop:Play()
+        Mock._minPx, Mock._maxPx = 9999, 0
+        for _ = 1, 200 do
+            w.step(w.frame, 0.05)
+            local px = w.texture:GetWidth()
+            if px < Mock._minPx then Mock._minPx = px end
+            if px > Mock._maxPx then Mock._maxPx = px end
+        end
+        w.bob:Stop()
+        w.pop:Stop()
+        w.bob._playCount = 0
+        w.pop._playCount = 0
+        Mock._restPx = w.texture:GetWidth()
+    """)
+    check("animation stays strictly bounded (>= 34px)", g.Mock._minPx >= 34.0, True)
+    check("animation never explodes (<= 54px)", g.Mock._maxPx <= 54.0, True)
+    check("stopping animation restores exact base size 40px", g.Mock._restPx, 40)
 
     # 3-tier icon resolution: Tier 1 (atlas)
     herbRes = ns.ResolveActionIcon("herb")
@@ -100,9 +116,9 @@ def main():
     """)
     check("herb overlay shown when far", ov.root._shown, True)
     check("herb icon atlas applied", u(ov.actionIcon._atlas), "Cursor_GatherHerbs_64")
-    check("far state dimmed alpha", round(ov.root._alpha, 4), round(0.38 * 0.90, 4))
+    check("far state dimmed alpha", round(ov.root._alpha, 4), 0.38)
     check("blizzard icon hidden while NodeIcons shown", g.Mock._testIcon._alpha, 0)
-    check("iconBob playing while animate=true", ov.iconBob._playing, True)
+    check("iconBob playing while animate=true", lua.eval("Mock.ns.overlay.iconBob:IsPlaying()"), True)
     check("no pop yet while far", ov.iconPop._playCount, 0)
     check("anchored to visible Blizzard icon", lua.eval("Mock.ns.overlay.root._points[1][2] == Mock._testIcon"), True)
 
@@ -112,7 +128,7 @@ def main():
         ns_tick = Mock.frames
         Mock.ns.OnIconSettingsChanged("brightness")
     """)
-    check("ready state full brightness alpha", round(ov.root._alpha, 4), 0.9)
+    check("ready state full brightness alpha", round(ov.root._alpha, 4), 1.0)
     check("entering ready triggers iconPop", ov.iconPop._playCount >= 1, True)
     check("ready icon not desaturated", ov.actionIcon._desaturated, False)
 
@@ -121,7 +137,7 @@ def main():
         Mock.soft.cursorAtlas = "Cursor_UnableGatherHerbs_64"
         Mock.ns.OnIconSettingsChanged("height")
     """)
-    check("locked state alpha", round(ov.root._alpha, 4), round(0.60 * 0.90, 4))
+    check("locked state alpha", round(ov.root._alpha, 4), 0.6)
     check("locked icon desaturated", ov.actionIcon._desaturated, True)
     check("locked vertex color muted", list(ov.actionIcon._vertexColor.values())[:3], [0.65, 0.65, 0.65])
 
@@ -218,9 +234,8 @@ def main():
     check("logout restores SoftTargetInteract", u(g.Mock.cvars.SoftTargetInteract), "1")
     check("logout clears savedCVars backup", len(db.savedCVars), 0)
 
-    # 4. Legacy client runtime (SetScale, no C_Texture, tier 2 + tier 3 fallbacks) -
+    # 4. Legacy client runtime (no C_Texture, tier 2 + tier 3 fallbacks) ---------
     lua_legacy = new_runtime(r"""
-        Mock.legacyScale = true
         C_Texture = nil
         Mock.fileIDs["Interface\\Cursor\\LootAll"] = nil
         Mock.fileIDs["Interface\\Cursor\\Pickup"] = nil
@@ -228,9 +243,6 @@ def main():
     """)
     gl = lua_legacy.globals()
     nsl = gl.Mock.ns
-    ovl = nsl.overlay
-    check("legacy scale order1 uses 1.25", ovl.iconPop._anims[1]._scaleX, 1.25)
-    check("legacy scale order2 uses 1/1.25", round(ovl.iconPop._anims[2]._scaleX, 5), round(1 / 1.25, 5))
     check("tier 2 resolves herb legacy cursor FileID", nsl.ResolveActionIcon("herb").file, 136401)
     check("tier 3 falls back to cropped chest icon", (u(nsl.ResolveActionIcon("treasure").file), nsl.ResolveActionIcon("treasure").crop),
           ("Interface\\Icons\\INV_Box_02", True))
@@ -343,7 +355,9 @@ def main():
     check("saved size preserved", db2.size, 140)
     check("saved kind toggle preserved", db2.kinds.ore, False)
     check("missing kind defaults filled", (db2.kinds.herb, db2.kinds.treasure, db2.kinds.bobber), (True, True, True))
-    check("missing scalar defaults filled", (db2.brightness, db2.range, db2.animate, db2.showSkill, db2.showValue), (90, 15, True, True, True))
+    check("missing scalar defaults filled",
+          (db2.height, db2.brightness, db2.range, db2.animate, db2.showLabel, db2.showSkill, db2.showValue, db2.onlyTrained, db2.hideInInstances),
+          (5, 100, 15, True, True, True, True, True, True))
 
     print("%d checks, %d failed" % (COUNT, len(FAILS)))
     for label, got, want in FAILS:
