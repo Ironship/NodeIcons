@@ -62,6 +62,10 @@ def main():
     check("original SoftTargetInteract backed up", u(db.savedCVars.SoftTargetInteract), "1")
     check("original SoftTargetIconInteract backed up", u(db.savedCVars.SoftTargetIconInteract), "0")
 
+    # Restricted-region safety: NodeIconsFrame sits inside NodeIconsHost (not a direct UIParent child)
+    check("overlay host is direct child of UIParent", lua.eval("Mock.ns.overlay.host:GetParent() == UIParent"), True)
+    check("overlay root parented to host, not UIParent", lua.eval("Mock.ns.overlay.root:GetParent() == Mock.ns.overlay.host"), True)
+
     # Separate animation regions & sub-pixel crispness (PR #13 fix)
     check("iconBob runs on iconFrame", lua.eval("Mock.ns.overlay.iconBob._region == Mock.ns.overlay.iconFrame"), True)
     check("iconPop runs on actionIcon", lua.eval("Mock.ns.overlay.iconPop._region == Mock.ns.overlay.actionIcon"), True)
@@ -163,6 +167,7 @@ def main():
         Mock.fire("PLAYER_SOFT_INTERACT_CHANGED", nil, sec)
     """)
     check("secret guid safely hides overlay", ov.root._shown, False)
+    check("hiding overlay clears restricted anchor points", lua.eval("#Mock.ns.overlay.root._points"), 0)
 
     # Disabling NodeIcons restores original CVars cleanly
     lua.execute('SlashCmdList.NODEICONS("off")')

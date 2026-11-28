@@ -171,7 +171,15 @@ end
 -- World overlay frame
 ------------------------------------------------------------------------
 
-local root = CreateFrame("Frame", "NodeIconsFrame", UIParent)
+-- Keep the nameplate-anchored overlay inside a plain host frame so addons that
+-- iterate UIParent:GetChildren() and call :GetPoint() (e.g. TrainerSpells) never
+-- hit a restricted-region measurement error on our nameplate-anchored frame.
+local host = CreateFrame("Frame", "NodeIconsHost", UIParent)
+host:SetAllPoints(UIParent)
+host:SetFrameStrata("BACKGROUND")
+host:EnableMouse(false)
+
+local root = CreateFrame("Frame", "NodeIconsFrame", host)
 root:SetSize(64, 64)
 root:SetFrameStrata("BACKGROUND")
 root:EnableMouse(false)
@@ -190,6 +198,7 @@ root.label:SetShadowColor(0, 0, 0, 1)
 root.label:Hide()
 
 ns.overlay = {
+  host = host,
   root = root,
   art = art,
   iconFrame = widget.frame,
@@ -487,6 +496,7 @@ local function HideOverlay()
   RestoreGameIcon()
   target.plate, target.state = nil, nil
   root._niAlpha = nil
+  root:ClearAllPoints()
   root:Hide()
 end
 
