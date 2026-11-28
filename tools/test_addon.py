@@ -323,6 +323,26 @@ def main():
     check("Bay of Storms subzone overrides Azshara to 330", nsv.target.details.need, 330)
     check("bobber label updated to Fishing 330", "Fishing 330" in u(ovv.label._text), True)
 
+    # Goldwright market data pack & live scan support
+    lua_gw = new_runtime("""
+        Auctionator = nil
+        Goldwright = {
+            House = function() return { side = "A" } end,
+            ItemData = function(id)
+                if id == 2450 then
+                    return { A = { mv = 1450, min = 1200, avg7 = 1500 }, H = { mv = 900 } }
+                elseif id == 2447 then
+                    return { A = { avg7 = 620 } }
+                end
+            end,
+        }
+    """)
+    nsgw = lua_gw.globals().Mock.ns
+    p_gw1, prov_gw1 = nsgw.GetAuctionPrice(2450)
+    p_gw2, prov_gw2 = nsgw.GetAuctionPrice(2447)
+    check("Goldwright returns Alliance mv for Briarthorn (2450)", (p_gw1, u(prov_gw1)), (1450, "Goldwright"))
+    check("Goldwright falls back to avg7 when unlisted (2447)", (p_gw2, u(prov_gw2)), (620, "Goldwright"))
+
     # AuctionMaster API support (market price + lowest price fallback + live listener)
     lua_am = new_runtime("""
         Auctionator = nil

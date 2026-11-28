@@ -2,7 +2,7 @@
 ## Title: NodeIcons
 ## Notes: Shows a clean native action icon over nearby herbs, ore veins, chests and your fishing bobber. Type /ni for settings.
 ## Author: Ironship
-## Version: 0.1.0
+## Version: 0.1.1
 ## Category: Professions
 ## SavedVariables: NodeIconsDB
 ## IconTexture: Interface\Icons\INV_Misc_Flower_02

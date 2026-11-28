@@ -48,7 +48,26 @@ end
 function ns.GetAuctionPrice(itemID)
   if type(itemID) ~= "number" or itemID <= 0 then return nil end
 
-  -- 1. AuctionMaster API
+  -- 1. Goldwright (WoW: Forever / Classic / Retail market data packs & live scans)
+  if type(Goldwright) == "table" and type(Goldwright.ItemData) == "function" then
+    local data = Read(Goldwright.ItemData, itemID)
+    if type(data) == "table" then
+      local house = type(Goldwright.House) == "function" and Read(Goldwright.House) or Goldwright.house
+      local side = (type(house) == "table" and type(house.side) == "string" and house.side)
+        or (type(UnitFactionGroup) == "function" and (Read(UnitFactionGroup, "player") == "Horde" and "H" or "A"))
+        or "A"
+      local row = data[side] or data.A or data.H or data.N
+      if type(row) == "table" then
+        local p = PositiveNumber(row.mv)
+          or PositiveNumber(row.min)
+          or PositiveNumber(row.avg7)
+          or PositiveNumber(row.avg30)
+        if p then return p, "Goldwright" end
+      end
+    end
+  end
+
+  -- 2. AuctionMaster API
   if type(AuctionMaster) == "table" and type(AuctionMaster.API) == "table" then
     local api = AuctionMaster.API
     if type(api.GetMarketPrice) == "function" then
@@ -61,7 +80,7 @@ function ns.GetAuctionPrice(itemID)
     end
   end
 
-  -- 2. Auctionator v1 API
+  -- 3. Auctionator v1 API
   if type(Auctionator) == "table" and type(Auctionator.API) == "table"
       and type(Auctionator.API.v1) == "table"
       and type(Auctionator.API.v1.GetAuctionPriceByItemID) == "function" then
@@ -113,17 +132,23 @@ function ns.GetAuctionPrice(itemID)
   return nil, nil
 end
 
-function ns.HasAuctionProvider()
-  if type(AuctionMaster) == "table" and type(AuctionMaster.API) == "table" then return true end
+function ns.DetectAuctionProviders()
+  local list = {}
+  if type(Goldwright) == "table" and type(Goldwright.ItemData) == "function" then list[#list + 1] = "Goldwright" end
+  if type(AuctionMaster) == "table" and type(AuctionMaster.API) == "table" then list[#list + 1] = "AuctionMaster" end
   if type(Auctionator) == "table" and type(Auctionator.API) == "table" and type(Auctionator.API.v1) == "table" then
-    return true
+    list[#list + 1] = "Auctionator"
   end
-  if type(TSM_API) == "table" and type(TSM_API.GetCustomPriceValue) == "function" then return true end
-  if type(RECrystallize_PriceCheckItemID) == "function" then return true end
-  if type(OEMarketInfo) == "function" then return true end
-  if type(AucAdvanced) == "table" and type(AucAdvanced.API) == "table" then return true end
-  if type(GetAuctionBuyout) == "function" then return true end
-  return false
+  if type(TSM_API) == "table" and type(TSM_API.GetCustomPriceValue) == "function" then list[#list + 1] = "TSM" end
+  if type(RECrystallize_PriceCheckItemID) == "function" then list[#list + 1] = "RECrystallize" end
+  if type(OEMarketInfo) == "function" then list[#list + 1] = "OribosExchange" end
+  if type(AucAdvanced) == "table" and type(AucAdvanced.API) == "table" then list[#list + 1] = "Auctioneer" end
+  if type(GetAuctionBuyout) == "function" then list[#list + 1] = "GetAuctionBuyout" end
+  return list
+end
+
+function ns.HasAuctionProvider()
+  return #ns.DetectAuctionProviders() > 0
 end
 
 ------------------------------------------------------------------------

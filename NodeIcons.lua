@@ -772,7 +772,9 @@ function ns.PrintDebug()
     local res = ns.ResolveActionIcon(k)
     icons[#icons + 1] = k .. "=" .. tostring(res.atlas or res.file)
   end
-  ns.Print("Icons: " .. table.concat(icons, " "))
+  local ah = ns.DetectAuctionProviders and ns.DetectAuctionProviders() or {}
+  local ahStr = #ah > 0 and table.concat(ah, ", ") or "none"
+  ns.Print("Icons: " .. table.concat(icons, " ") .. " | AH: " .. ahStr)
   ns.Print("CVars: " .. table.concat(cv, " "))
 end
 

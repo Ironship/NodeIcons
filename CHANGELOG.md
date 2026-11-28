@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.1
+
+- Added automatic Auction House price support for **Goldwright** (`Goldwright.ItemData` + `Goldwright.House().side`, using `mv` / `min` / `avg7` / `avg30`).
+- Added detected Auction House providers (`AH: ...`) to `/ni status` output.
+
 ## 0.1.0
 
 - Initial standalone release of **NodeIcons**.
