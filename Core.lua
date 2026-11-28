@@ -69,6 +69,8 @@ local DEFAULTS = {
   animate = true,          -- gentle breathing pulse on icon frame
   popOnReady = true,       -- quick scale-pop on icon texture when entering reach
   showLabel = false,       -- show node name underneath the icon
+  showSkill = true,        -- show required profession skill (zone-based for fishing)
+  showValue = true,        -- show auction house value (Auctionator / TSM / etc.)
   hideBlizzardIcon = true, -- hide Blizzard's default SoftTargetFrame icon while active
   onlyTrained = false,     -- hide herb/ore icons when character lacks the profession
   hideInCombat = true,     -- hide icons while in combat
@@ -244,6 +246,13 @@ function ns.IsTrained(kind)
       local known = Read(isKnown, id)
       if known == true then return true end
       if known == false then answered = true end
+    end
+  end
+  if type(ns.GetPlayerSkillRank) == "function" then
+    local rank = ns.GetPlayerSkillRank(kind)
+    if type(rank) == "number" then
+      if rank > 0 then return true end
+      answered = true
     end
   end
   if answered then return false end

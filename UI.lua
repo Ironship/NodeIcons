@@ -595,6 +595,27 @@ local function StatusText()
   return "Running. Walk up to a herb, vein, chest or fishing bobber."
 end
 
+local SAMPLE_PRICES = {
+  herb = 4500,     -- 45s
+  ore  = 12000,    -- 1g 20s
+}
+
+local function BuildPreviewDetails(kind, sampleName, locked)
+  local d = ns.GetNodeDetails and ns.GetNodeDetails(kind, nil, sampleName) or {}
+  if kind == "bobber" and not d.need then
+    d.skillName = ns.GetSkillLabel and ns.GetSkillLabel("fish") or "Fishing"
+    d.need = 205
+    d.colorHex = locked and "ff4040" or "40bf40"
+  elseif locked and d.need then
+    d.colorHex = "ff4040"
+  end
+  if not d.priceText and SAMPLE_PRICES[kind] and ns.FormatMoney then
+    d.price = SAMPLE_PRICES[kind]
+    d.priceText = ns.FormatMoney(SAMPLE_PRICES[kind])
+  end
+  return d
+end
+
 local function RefreshPreview()
   if not window then return end
   local db = ns.db
@@ -607,13 +628,18 @@ local function RefreshPreview()
   for _, item in ipairs(previewNodes) do
     local enabled = db.enabled and ns.IsKindEnabled(item.kind)
     item.holder:ClearAllPoints()
-    item.holder:SetPoint("CENTER", item.slot, "CENTER", 0, 8 + yOff)
+    item.holder:SetPoint("CENTER", item.slot, "CENTER", 0, 14 + yOff)
     item.holder:SetScale(scale)
     ns.ApplyActionIcon(item.widget.texture, item.kind, locked or not enabled)
     item.holder:SetAlpha(enabled and (stateAlpha * bright) or 0.22)
 
-    item.label:SetShown(db.showLabel and true or false)
-    item.label:SetAlpha(enabled and 1 or 0.4)
+    local details = BuildPreviewDetails(item.kind, item.sample, locked)
+    local infoText = ns.BuildOverlayText and ns.BuildOverlayText(
+      item.sample, details, db.showLabel, db.showSkill, db.showValue
+    ) or ""
+    item.label:SetText(infoText)
+    item.label:SetShown(infoText ~= "")
+    item.label:SetAlpha(enabled and 1 or 0.35)
     item.caption:SetTextColor(enabled and 0.72 or 0.42, enabled and 0.72 or 0.42, enabled and 0.72 or 0.42)
 
     if window:IsShown() and enabled and db.animate then
@@ -723,13 +749,13 @@ local function BuildPreviewPane(pane)
     local widget = ns.CreateIconWidget(holder, 36)
 
     local nodeLabel = slot:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    nodeLabel:SetPoint("TOP", slot, "CENTER", 0, -16)
+    nodeLabel:SetPoint("TOP", slot, "CENTER", 0, -8)
     nodeLabel:SetText(info.sample)
     nodeLabel:SetShadowOffset(1, -1)
     nodeLabel:SetShadowColor(0, 0, 0, 1)
 
     local caption = slot:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    caption:SetPoint("BOTTOM", slot, "BOTTOM", 0, 4)
+    caption:SetPoint("BOTTOM", slot, "BOTTOM", 0, 2)
     caption:SetText(info.label)
 
     slot:SetScript("OnClick", function()
@@ -751,6 +777,7 @@ local function BuildPreviewPane(pane)
 
     previewNodes[#previewNodes + 1] = {
       kind = info.key,
+      sample = info.sample,
       slot = slot,
       holder = holder,
       widget = widget,
@@ -878,6 +905,14 @@ local function BuildSettingsPane(area)
     function() return ns.db.showLabel end,
     function(v) ns.Set("showLabel", v) end,
     { tooltip = "Displays the object's name below the action icon.", enabledIf = enabledCheck }), y)
+  y = place(CheckRow(content, "Show required skill",
+    function() return ns.db.showSkill end,
+    function(v) ns.Set("showSkill", v) end,
+    { tooltip = "Displays the required Herbalism/Mining skill for the node, or the required Fishing skill for your current zone, colored by your skill level.", enabledIf = enabledCheck }), y)
+  y = place(CheckRow(content, "Show auction value",
+    function() return ns.db.showValue end,
+    function(v) ns.Set("showValue", v) end,
+    { tooltip = "Displays the item's Auction House market value (requires Auctionator, TSM, RECrystallize, Auctioneer, Oribos Exchange or GetAuctionBuyout).", enabledIf = enabledCheck }), y)
   y = place(CheckRow(content, "Hide Blizzard icon",
     function() return ns.db.hideBlizzardIcon end,
     function(v) ns.Set("hideBlizzardIcon", v) end,

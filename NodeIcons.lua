@@ -217,13 +217,38 @@ local function PlayPop()
   widget.pop:Play()
 end
 
+local target = {
+  kind = nil,
+  name = nil,
+  guid = nil,
+  objID = nil,
+  details = nil,
+  state = nil,
+  plate = nil,
+}
+ns.target = target
+
+local function UpdateOverlayLabel()
+  local db = ns.db
+  if not db then return end
+  local text = ns.BuildOverlayText and ns.BuildOverlayText(
+    target.name,
+    target.details,
+    db.showLabel,
+    db.showSkill,
+    db.showValue
+  ) or (db.showLabel and target.name or "")
+  root.label:SetText(text)
+  root.label:SetShown(text ~= "")
+end
+
 local function ApplyLook()
   local db = ns.db
   local scale = math.max(0.3, (tonumber(db.size) or 100) / 100)
   art:SetScale(scale)
   root.label:ClearAllPoints()
   root.label:SetPoint("TOP", root, "CENTER", 0, -10 - 18 * scale)
-  root.label:SetShown(db.showLabel and true or false)
+  UpdateOverlayLabel()
 end
 
 root:SetScript("OnHide", StopMotion)
@@ -377,14 +402,6 @@ local function IsFishing()
   return name ~= nil and name == fishName
 end
 
-local target = {
-  kind = nil,
-  name = nil,
-  guid = nil,
-  state = nil,
-  plate = nil,
-}
-ns.target = target
 ns.statusReason = "no soft-target node"
 
 local previewActive = false
@@ -392,7 +409,7 @@ local previewToken = 0
 local inCombat = false
 
 local function Classify(guid)
-  target.kind, target.name = nil, nil
+  target.kind, target.name, target.objID, target.details = nil, nil, nil, nil
   if Secret(guid) or type(guid) ~= "string" then
     guid = Read(UnitGUID, SOFT)
   end
@@ -412,15 +429,21 @@ local function Classify(guid)
   if objID == BOBBER_OBJECT_ID then
     kind = "bobber"
   else
-    local cursorKind = ReadCursor()
-    if cursorKind == "bobber" or (not cursorKind and not objID and IsFishing()) then
-      kind = "bobber"
+    local entry = ns.LookupNodeEntry and ns.LookupNodeEntry(objID, rawName) or nil
+    if entry and entry.kind then
+      kind = entry.kind
     else
-      kind = cursorKind
+      local cursorKind = ReadCursor()
+      if cursorKind == "bobber" or (not cursorKind and not objID and IsFishing()) then
+        kind = "bobber"
+      else
+        kind = cursorKind
+      end
     end
   end
 
   target.name = type(rawName) == "string" and rawName or nil
+  target.objID = objID
   if not kind then
     ns.statusReason = "object " .. tostring(rawName or "?") .. " (not herb/ore/chest/bobber)"
     return
@@ -435,10 +458,12 @@ local function Classify(guid)
   end
 
   target.kind = kind
+  target.details = ns.GetNodeDetails and ns.GetNodeDetails(kind, objID, target.name) or nil
   ns.statusReason = "active: " .. tostring(rawName or kind) .. " [" .. kind .. "]"
 end
 
 local function ReadState()
+  if target.details and target.details.tooLow then return "locked" end
   local _, unable = ReadCursor()
   local inRange = type(UnitIsInInteractRange) == "function" and Read(UnitIsInInteractRange, SOFT)
   if inRange == false then return "far" end
@@ -494,7 +519,6 @@ local function ShowOverlay(plate, state)
 
   if fresh then
     ApplyLook()
-    root.label:SetText(target.name or "")
     root:Show()
     StartMotion()
   end
@@ -580,6 +604,13 @@ function ns.StartPreview(kind)
   kind = ns.ACTION_ICONS[kind] and kind or "herb"
   target.kind = kind
   target.name = ns.PREVIEW_SAMPLES[kind] or "Node"
+  target.objID = nil
+  target.details = ns.GetNodeDetails and ns.GetNodeDetails(kind, nil, target.name) or nil
+  if target.details and not target.details.priceText and (kind == "herb" or kind == "ore" or kind == "fish") and ns.FormatMoney then
+    local samplePrice = kind == "ore" and 12000 or (kind == "fish" and 8500 or 4500)
+    target.details.price = samplePrice
+    target.details.priceText = ns.FormatMoney(samplePrice)
+  end
   target.state = nil
   root:ClearAllPoints()
   root:SetPoint("CENTER", UIParent, "CENTER", 0, 80)
@@ -588,13 +619,17 @@ function ns.StartPreview(kind)
     if token ~= previewToken then return end
     local db = ns.db
     target.state = state
+    if target.details then
+      target.details.tooLow = (state == "locked")
+      if state == "locked" then target.details.colorHex = "ff4040" end
+    end
     ns.ApplyActionIcon(widget.texture, kind, state == "locked")
     local alpha = (STATE_ALPHA[state] or 1) * (tonumber(db.brightness) or 90) / 100
     root:SetAlpha(alpha)
     root._niAlpha = alpha
+    UpdateOverlayLabel()
     if not root:IsShown() then
       ApplyLook()
-      root.label:SetText(target.name)
       root:Show()
       StartMotion()
     end
@@ -663,6 +698,9 @@ events:RegisterEvent("PLAYER_REGEN_DISABLED")
 events:RegisterEvent("PLAYER_REGEN_ENABLED")
 events:RegisterEvent("CVAR_UPDATE")
 events:RegisterEvent("SKILL_LINES_CHANGED")
+events:RegisterEvent("ZONE_CHANGED_NEW_AREA")
+events:RegisterEvent("ZONE_CHANGED")
+events:RegisterEvent("ZONE_CHANGED_INDOORS")
 
 local cvarReapplyQueued = false
 events:SetScript("OnEvent", function(_, event, a, b)
@@ -694,8 +732,10 @@ events:SetScript("OnEvent", function(_, event, a, b)
       ns.ApplyCVars()
     end
     Refresh()
-  elseif event == "SKILL_LINES_CHANGED" then
+  elseif event == "SKILL_LINES_CHANGED" or event == "ZONE_CHANGED_NEW_AREA"
+      or event == "ZONE_CHANGED" or event == "ZONE_CHANGED_INDOORS" then
     if target.guid then NewTarget(target.guid) end
+    if type(ns.RefreshUI) == "function" then ns.RefreshUI() end
   elseif event == "CVAR_UPDATE" then
     if type(a) == "string" and ns.MANAGED_CVARS_LOWER[a:lower()] and ns.db.enabled then
       if not cvarReapplyQueued then

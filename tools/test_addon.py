@@ -230,13 +230,115 @@ def main():
     check("tier 3 falls back to cropped chest icon", (u(nsl.ResolveActionIcon("treasure").file), nsl.ResolveActionIcon("treasure").crop),
           ("Interface\\Icons\\INV_Box_02", True))
 
-    # 5. SavedVariables migration from partial older DB ---------------------------
+    # 5. Skill levels, zone-based fishing skill & auction house values ------------
+    lua_val = new_runtime()
+    gv = lua_val.globals()
+    nsv = gv.Mock.ns
+    ovv = nsv.overlay
+
+    # Money formatting with inline WoW coin textures
+    check("FormatMoney gold + silver", "UI-GoldIcon" in u(nsv.FormatMoney(12500)) and "UI-SilverIcon" in u(nsv.FormatMoney(12500)), True)
+    check("FormatMoney silver + copper", "UI-SilverIcon" in u(nsv.FormatMoney(4520)) and "UI-CopperIcon" in u(nsv.FormatMoney(4520)), True)
+    check("FormatMoney copper only", "UI-CopperIcon" in u(nsv.FormatMoney(85)) and "UI-SilverIcon" not in u(nsv.FormatMoney(85)), True)
+    check("FormatMoney ignores zero/nil", (nsv.FormatMoney(0), nsv.FormatMoney(None)), (None, None))
+
+    # Herb with sufficient skill (Peacebloom: min 1, have 75 -> green, AH 45s)
+    lua_val.execute("""
+        local p, i = Mock.makePlate("nameplate1", true)
+        Mock.plates.softinteract = p
+        Mock.soft.exists = true
+        Mock.soft.isGameObject = true
+        Mock.soft.guid = "GameObject-0-1-0-1-1618-00010"
+        Mock.soft.name = "Peacebloom"
+        Mock.soft.cursorAtlas = "Cursor_GatherHerbs_64"
+        Mock.soft.inRange = true
+        Mock.fire("PLAYER_SOFT_INTERACT_CHANGED", nil, Mock.soft.guid)
+    """)
+    check("Peacebloom skill req is 1", nsv.target.details.need, 1)
+    check("Peacebloom skill color green at 75", u(nsv.target.details.colorHex), "40bf40")
+    check("Peacebloom AH price from Auctionator", nsv.target.details.price, 4500)
+    lbl = u(ovv.label._text)
+    check("overlay label shows Herbalism 1", "Herbalism 1" in lbl, True)
+    check("overlay label shows 45s coin icon", "45" in lbl and "UI-SilverIcon" in lbl, True)
+    check("overlay label shown when showSkill/showValue on", ovv.label._shown, True)
+
+    # Herb with too-low skill (Dreamfoil: min 270, have 75 -> red + forced locked!)
+    lua_val.execute("""
+        Mock.soft.guid = "GameObject-0-1-0-1-176584-00011"
+        Mock.soft.name = "Dreamfoil"
+        Mock.soft.cursorAtlas = "Cursor_GatherHerbs_64"
+        Mock.soft.inRange = true
+        Mock.fire("PLAYER_SOFT_INTERACT_CHANGED", nil, Mock.soft.guid)
+    """)
+    check("Dreamfoil skill req is 270", nsv.target.details.need, 270)
+    check("Dreamfoil marked tooLow", nsv.target.details.tooLow, True)
+    check("Dreamfoil colored red", u(nsv.target.details.colorHex), "ff4040")
+    check("tooLow forces locked state & desaturated icon", (u(nsv.target.state), ovv.actionIcon._desaturated), ("locked", True))
+    check("Dreamfoil AH price 2g 85s", nsv.target.details.price, 28500)
+
+    # Zone-based Fishing skill (Stranglethorn Vale 1434 -> 130, player has 150+20=170 -> ready!)
+    lua_val.execute("""
+        Mock.soft.guid = "GameObject-0-1-0-1-35591-00012"
+        Mock.soft.name = "Fishing Bobber"
+        Mock.soft.cursorAtlas = nil
+        Mock.soft.cursorTexture = nil
+        Mock.soft.inRange = true
+        Mock.fire("PLAYER_SOFT_INTERACT_CHANGED", nil, Mock.soft.guid)
+    """)
+    check("Stranglethorn fishing req is 130", nsv.target.details.need, 130)
+    check("player effective fishing skill includes modifier (150+20=170)", nsv.target.details.have, 170)
+    check("bobber not tooLow at 170 in STV", nsv.target.details.tooLow, False)
+    check("bobber label shows Fishing 130", "Fishing 130" in u(ovv.label._text), True)
+
+    # Moving to Azshara (1447 -> 205) then subzone Bay of Storms (330) updates live via ZONE_CHANGED!
+    lua_val.execute("""
+        Mock.mapID = 1447
+        Mock.zoneName = "Azshara"
+        Mock.subZone = ""
+        Mock.fire("ZONE_CHANGED_NEW_AREA")
+    """)
+    check("Azshara fishing req updates to 205", nsv.target.details.need, 205)
+    check("170 < 205 marks fishing tooLow & red", (nsv.target.details.tooLow, u(nsv.target.details.colorHex)), (True, "ff4040"))
+    lua_val.execute("""
+        Mock.subZone = "Bay of Storms"
+        Mock.fire("ZONE_CHANGED")
+    """)
+    check("Bay of Storms subzone overrides Azshara to 330", nsv.target.details.need, 330)
+    check("bobber label updated to Fishing 330", "Fishing 330" in u(ovv.label._text), True)
+
+    # TSM price fallback when Auctionator is absent
+    lua_tsm = new_runtime("""
+        Auctionator = nil
+        TSM_API = {
+            GetCustomPriceValue = function(src, itemStr)
+                if src == "DBMarket" and itemStr == "i:2770" then return 9900 end
+            end
+        }
+    """)
+    nst = lua_tsm.globals().Mock.ns
+    p_tsm, prov_tsm = nst.GetAuctionPrice(2770)
+    check("TSM fallback returns copper price", (p_tsm, u(prov_tsm)), (9900, "TSM"))
+
+    # Retail GetProfessions fallback when C_SkillInfo is absent
+    lua_prof = new_runtime("""
+        C_SkillInfo = nil
+        function GetProfessions() return 1, 2, nil, 4, nil end
+        function GetProfessionInfo(idx)
+            if idx == 1 then return "Herbalism", 0, 225, 300, 0, 0, 182, 5 end
+            if idx == 4 then return "Fishing", 0, 300, 300, 0, 0, 356, 25 end
+        end
+    """)
+    nsp = lua_prof.globals().Mock.ns
+    check("Retail GetProfessions Herbalism rank + mod", nsp.GetPlayerSkillRank("herb"), 230)
+    check("Retail GetProfessions Fishing rank + mod", nsp.GetPlayerSkillRank("fish"), 325)
+
+    # 6. SavedVariables migration from partial older DB ---------------------------
     lua_saved = new_runtime("NodeIconsDB = { size = 140, kinds = { ore = false } }")
     db2 = lua_saved.globals().Mock.ns.db
     check("saved size preserved", db2.size, 140)
     check("saved kind toggle preserved", db2.kinds.ore, False)
     check("missing kind defaults filled", (db2.kinds.herb, db2.kinds.treasure, db2.kinds.bobber), (True, True, True))
-    check("missing scalar defaults filled", (db2.brightness, db2.range, db2.animate), (90, 15, True))
+    check("missing scalar defaults filled", (db2.brightness, db2.range, db2.animate, db2.showSkill, db2.showValue), (90, 15, True, True, True))
 
     print("%d checks, %d failed" % (COUNT, len(FAILS)))
     for label, got, want in FAILS:

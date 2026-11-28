@@ -13,7 +13,9 @@ Works on **WoW: Forever**, **Classic Era**, **TBC Anniversary**, **Wrath**, **Ca
 
 - **3-tier native icon resolution** (cached per kind): native WoW cursor atlases (`Cursor_GatherHerbs_*`, `Cursor_Mine_*`, `Cursor_FishingCursor_*`, `Cursor_LootAll_*`) → legacy cursor file paths → cropped profession/chest icon fallbacks.
 - **Smooth, snap-free animations**: gentle breathing pulse on the outer icon frame and a crisp scale-pop (`1.0 → 1.25 → 1.0`) on the inner icon texture when entering gather reach, with sub-pixel snapping disabled.
-- **Clear visual states**: dimmed when out of reach, full brightness + pop when ready to gather, desaturated when locked/unable.
+- **Clear visual states**: dimmed when out of reach, full brightness + pop when ready to gather, desaturated when locked/unable or when your skill is too low.
+- **Required skill level (including zone-based Fishing)**: shows Herbalism/Mining skill requirements color-coded by your character's effective skill (Classic, Forever, TBC, Wrath, Cataclysm, MoP) and automatically resolves Fishing skill requirements from your current zone/subzone (`C_Map.GetBestMapForUnit`, including subzone overrides like Bay of Storms and Skettis).
+- **Auction House value**: displays live market value with inline gold/silver/copper coin icons via Auctionator, TradeSkillMaster (TSM), RECrystallize, Oribos Exchange, Auctioneer, or `GetAuctionBuyout`.
 - **Keyboard + Mouse, Gamepad & Nameplate addon compatible**: manages Soft-Target CVars cleanly (backing up originals and restoring them on disable or logout), supports nameplate addons via active-unit fallback, and optionally hides Blizzard's default soft-target icon to prevent overlap.
 - **Live Preview settings window (`/ni`)**: styled after [UsefulPlatesAndTooltips](https://github.com/Ironship/UsefulPlatesAndTooltips) with interactive mock nodes, `Far` / `In reach` / `Locked` state toggles, and a scripted `Simulate` walk-up sequence. Taint-free in Gamepad UI mode.
 

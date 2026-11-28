@@ -11,5 +11,6 @@
 ## X-License: GPL-3.0
 
 Core.lua
+Data.lua
 NodeIcons.lua
 UI.lua

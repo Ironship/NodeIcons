@@ -37,6 +37,19 @@ Mock = {
   },
   knownSpells = {},
   loadedAddons = {},
+  skills = {
+    [182] = { name = "Herbalism", rank = 75, modifier = 0 },
+    [186] = { name = "Mining", rank = 120, modifier = 0 },
+    [356] = { name = "Fishing", rank = 150, modifier = 20 },
+  },
+  mapID = 1434, -- Stranglethorn Vale (Fishing 130 / 225)
+  zoneName = "Stranglethorn Vale",
+  subZone = "",
+  auctionPrices = {
+    [2447] = 4500,   -- Peacebloom: 45s
+    [2770] = 12050,  -- Copper Ore: 1g 20s
+    [13463] = 28500, -- Dreamfoil: 2g 85s
+  },
   secret = {},
   inCombat = false,
   inInstance = false,
@@ -108,7 +121,43 @@ C_SpellBook = {
 }
 
 C_Spell = {
-  GetSpellName = function(id) return id == 7620 and "Fishing" or nil end,
+  GetSpellName = function(id)
+    if id == 2366 then return "Herbalism" end
+    if id == 2575 then return "Mining" end
+    if id == 7620 then return "Fishing" end
+    return nil
+  end,
+}
+
+C_SkillInfo = {
+  GetSkillLineInfoByID = function(id)
+    return Mock.skills[id]
+  end,
+}
+
+C_Map = {
+  GetBestMapForUnit = function(unit)
+    if unit == "player" then return Mock.mapID end
+    return nil
+  end,
+  GetMapInfo = function(id)
+    if id == Mock.mapID then return { mapID = id, name = Mock.zoneName } end
+    return nil
+  end,
+}
+
+function GetZoneText() return Mock.zoneName end
+function GetRealZoneText() return Mock.zoneName end
+function GetSubZoneText() return Mock.subZone end
+
+Auctionator = {
+  API = {
+    v1 = {
+      GetAuctionPriceByItemID = function(_, itemID)
+        return Mock.auctionPrices[itemID]
+      end,
+    },
+  },
 }
 
 C_AddOns = {
