@@ -1,23 +1,34 @@
-# NodeIcons
+Really simple and small addon which shows icon over herb, mining node or fishing bobber instead of glow or sparks. I just like the look. Also shows expected value of gathered nodes based on AH values.
 
-Standalone World of Warcraft addon that displays a clean native WoW action icon over nearby gathering and world nodes instead of particle glows:
+- No minimap changes
+- No map changes
 
-- **Herbs** — herbalism gather cursor icon
-- **Ore veins** — mining pickaxe cursor icon
-- **Treasure chests** — loot / lockpick cursor icon
-- **Fishing bobber** — fishing hook cursor icon
+This way its compatibile with any gathering addon you like.
 
-Works on **WoW: Forever**, **Classic Era**, **TBC Anniversary**, **Wrath**, **Cataclysm**, **Mists**, and **Retail** (any client supporting Soft-Target Interact).
+*   **Herbs** — herbalism gather cursor icon
+*   **Ore veins** — mining pickaxe cursor icon
+*   **Treasure chests** — loot / lockpick cursor icon
+*   **Fishing bobber** — fishing hook cursor icon
 
-## Features
+![alt text](https://i.imgur.com/UNzE0nV.png)
 
-- **3-tier native icon resolution** (cached per kind): native WoW cursor atlases (`Cursor_GatherHerbs_*`, `Cursor_Mine_*`, `Cursor_FishingCursor_*`, `Cursor_LootAll_*`) → legacy cursor file paths → cropped profession/chest icon fallbacks.
-- **Smooth, snap-free animations**: gentle breathing pulse on the outer icon frame and a crisp scale-pop (`1.0 → 1.25 → 1.0`) on the inner icon texture when entering gather reach, with sub-pixel snapping disabled.
-- **Clear visual states**: dimmed when out of reach, full brightness + pop when ready to gather, desaturated when locked/unable or when your skill is too low.
-- **Required skill level (Herbs, Ore, Locked Chests & zone-based Fishing)**: shows Herbalism/Mining skill requirements color-coded by your character's effective skill, **Lockpicking** skill on locked chests and footlockers (read directly from the live tooltip or built-in table; hidden on unlocked chests), and automatically resolves Fishing skill requirements from your current zone/subzone (`C_Map.GetBestMapForUnit`, including subzone overrides like Bay of Storms and Skettis).
-- **Auction House value**: displays live market value with inline gold/silver/copper coin icons automatically from Goldwright, AuctionMaster, Auctionator, TradeSkillMaster (TSM), RECrystallize, Oribos Exchange, Auctioneer, or `GetAuctionBuyout`.
-- **Keyboard + Mouse, Gamepad & Nameplate addon compatible**: manages Soft-Target CVars cleanly (backing up originals and restoring them on disable or logout), supports nameplate addons via active-unit fallback, and optionally hides Blizzard's default soft-target icon to prevent overlap.
-- **Live Preview settings window (`/ni`)**: styled after [UsefulPlatesAndTooltips](https://github.com/Ironship/UsefulPlatesAndTooltips) with interactive mock nodes, `Far` / `In reach` / `Locked` state toggles, and a scripted `Simulate` walk-up sequence. Taint-free in Gamepad UI mode.
+# Features
+
+*   auction hause values
+*   required skill level
+*   gamepad mode support
+
+![alt text](https://i.imgur.com/Eq50JEc.png)
+
+![alt text](https://i.imgur.com/RSMkJfK.png)
+
+# WARNING: THIS ADDON DOES NOT SHOW NODES FROM FAR AWAY. ITS COMPLETELY VANILLA REPLACEMENT OF ICONS. I USE IT MAINLY BECAUSE I HAVE BAD SIGHT AND DEFAULT SPARKLES or OTHER ADDONS WERE NOT HELPFUL FOR ME.
+
+# Simple settings
+
+## Type /ni or /nodeicons
+
+![alt text](https://i.imgur.com/PWZurEi.png)
 
 ## Slash Commands
 
