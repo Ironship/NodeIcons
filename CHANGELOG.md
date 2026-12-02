@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.3
+
+- Added **Skinning** icon support for skinnable corpses (both soft-targeted `softinteract` and hard-targeted `target` dead creatures with a nameplate), using WoW's native skinning cursor art (`Cursor_Skin_*` → `Interface\Cursor\Skin` → `INV_Misc_Pelt_Wolf_01`).
+- Displays color-coded required **Skinning** skill (from live `C_TooltipInfo.GetUnit` when present, or computed from mob level for Classic/Forever/TBC/Wrath), automatically updates on `LOOT_CLOSED` / `UNIT_DYNAMIC_FLAGS` / `PLAYER_TARGET_CHANGED`, and hides cleanly once skinned.
+- Added **Skinnable corpses** toggle, `Only my professions` Skinning check, `/ni preview skin`, and a Skinning tile in the `/ni` Live Preview.
+
 ## 0.1.2
 
 - Added **Lockpicking** skill display for locked treasure chests and footlockers (read from live `C_TooltipInfo.GetUnit("softinteract")` when available, with built-in Classic/Forever/TBC fallback table; color-coded against your Lockpicking skill or shown in red when too low / untrained). Unlocked chests stay clean with no Lockpicking line.

@@ -22,6 +22,7 @@ Mock = {
   atlases = {
     Cursor_GatherHerbs_64 = { width = 64, height = 64 },
     Cursor_Mine_64 = { width = 64, height = 64 },
+    Cursor_Skin_64 = { width = 64, height = 64 },
     Cursor_FishingCursor_64 = { width = 64, height = 64 },
     Cursor_LootAll_64 = { width = 64, height = 64 },
   },
@@ -34,6 +35,8 @@ Mock = {
     ["Interface\\Cursor\\UnableFishingCursor"] = 136406,
     ["Interface\\Cursor\\LootAll"] = 136407,
     ["Interface\\Cursor\\UnableLootAll"] = 136408,
+    ["Interface\\Cursor\\Skin"] = 136409,
+    ["Interface\\Cursor\\UnableSkin"] = 136410,
   },
   knownSpells = {},
   loadedAddons = {},
@@ -41,6 +44,7 @@ Mock = {
     [182] = { name = "Herbalism", rank = 75, modifier = 0 },
     [186] = { name = "Mining", rank = 120, modifier = 0 },
     [356] = { name = "Fishing", rank = 150, modifier = 20 },
+    [393] = { name = "Skinning", rank = 100, modifier = 0 },
   },
   mapID = 1434, -- Stranglethorn Vale (Fishing 130 / 225)
   zoneName = "Stranglethorn Vale",
@@ -57,9 +61,26 @@ Mock = {
   soft = {
     exists = false,
     isGameObject = false,
+    isDead = false,
+    isPlayer = false,
+    level = nil,
     guid = nil,
     name = nil,
     inRange = nil,
+    cursorTexture = nil,
+    cursorAtlas = nil,
+    tooltipLines = nil,
+  },
+  target = {
+    exists = false,
+    isGameObject = false,
+    isDead = false,
+    isPlayer = false,
+    level = nil,
+    guid = nil,
+    name = nil,
+    inRange = nil,
+    interactDistance = nil,
     cursorTexture = nil,
     cursorAtlas = nil,
     tooltipLines = nil,
@@ -122,11 +143,19 @@ C_SpellBook = {
 }
 
 LOCKED = "Locked"
+UNIT_SKINNABLE_LEATHER = "Skinnable"
+
+local function mockUnit(u)
+  if u == "softinteract" then return Mock.soft end
+  if u == "target" then return Mock.target end
+  return nil
+end
 
 C_TooltipInfo = {
   GetUnit = function(unit)
-    if unit == "softinteract" and Mock.soft.tooltipLines then
-      return { lines = Mock.soft.tooltipLines }
+    local m = mockUnit(unit)
+    if m and m.tooltipLines then
+      return { lines = m.tooltipLines }
     end
     return nil
   end,
@@ -137,6 +166,7 @@ C_Spell = {
     if id == 2366 then return "Herbalism" end
     if id == 2575 then return "Mining" end
     if id == 7620 then return "Fishing" end
+    if id == 8613 then return "Skinning" end
     if id == 1804 then return "Lockpicking" end
     return nil
   end,
@@ -219,11 +249,15 @@ end
 function InCombatLockdown() return Mock.inCombat end
 function UnitAffectingCombat() return Mock.inCombat end
 function IsInInstance() return Mock.inInstance end
-function UnitExists(u) if u == "softinteract" then return Mock.soft.exists end return false end
-function UnitIsGameObject(u) if u == "softinteract" then return Mock.soft.isGameObject end return false end
-function UnitGUID(u) if u == "softinteract" then return Mock.soft.guid end return nil end
-function UnitName(u) if u == "softinteract" then return Mock.soft.name end return nil end
-function UnitIsInInteractRange(u) if u == "softinteract" then return Mock.soft.inRange end return nil end
+function UnitExists(u) local m = mockUnit(u); return (m and m.exists) == true end
+function UnitIsGameObject(u) local m = mockUnit(u); return (m and m.isGameObject) == true end
+function UnitIsDead(u) local m = mockUnit(u); return (m and m.isDead) == true end
+function UnitIsPlayer(u) local m = mockUnit(u); return (m and m.isPlayer) == true end
+function UnitLevel(u) local m = mockUnit(u); if m then return m.level end return nil end
+function UnitGUID(u) local m = mockUnit(u); if m then return m.guid end return nil end
+function UnitName(u) local m = mockUnit(u); if m then return m.name end return nil end
+function UnitIsInInteractRange(u) local m = mockUnit(u); if m then return m.inRange end return nil end
+function CheckInteractDistance(u) local m = mockUnit(u); if m then return m.interactDistance end return nil end
 function UnitIsUnit(a, b)
   return (a == b) or (Mock.unitEquals[a] == b) or (Mock.unitEquals[b] == a)
 end
@@ -235,14 +269,15 @@ function UnitChannelInfo(unit)
 end
 
 function SetUnitCursorTexture(tex, unit)
-  if unit ~= "softinteract" then return false end
-  if Mock.soft.cursorTexture == nil and Mock.soft.cursorAtlas == nil then
+  local m = mockUnit(unit)
+  if not m then return false end
+  if m.cursorTexture == nil and m.cursorAtlas == nil then
     tex._texture = nil
     tex._atlas = nil
     return false
   end
-  tex._texture = Mock.soft.cursorTexture
-  tex._atlas = Mock.soft.cursorAtlas
+  tex._texture = m.cursorTexture
+  tex._atlas = m.cursorAtlas
   return true
 end
 

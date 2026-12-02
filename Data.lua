@@ -158,6 +158,7 @@ end
 local SKILL_LINE_ID = {
   herb        = 182, -- Herbalism
   ore         = 186, -- Mining
+  skin        = 393, -- Skinning
   fish        = 356, -- Fishing
   bobber      = 356, -- Fishing
   lockpicking = 633, -- Lockpicking
@@ -166,6 +167,7 @@ local SKILL_LINE_ID = {
 local SKILL_LABEL = {
   herb        = "Herbalism",
   ore         = "Mining",
+  skin        = "Skinning",
   fish        = "Fishing",
   bobber      = "Fishing",
   lockpicking = "Lockpicking",
@@ -174,6 +176,7 @@ local SKILL_LABEL = {
 local SKILL_FALLBACK_SPELL = {
   herb        = 2366,
   ore         = 2575,
+  skin        = 8613,
   fish        = 7620,
   bobber      = 7620,
   lockpicking = 1804,
@@ -779,6 +782,49 @@ local function ReadTooltipLockInfo()
   return isLocked, reqSkill
 end
 
+-- Reads Skinning status and optional explicit skill requirement from a unit's tooltip.
+function ns.ReadTooltipSkinInfo(unit)
+  unit = unit or "softinteract"
+  if type(C_TooltipInfo) ~= "table" or type(C_TooltipInfo.GetUnit) ~= "function" then
+    return false, nil
+  end
+  local data = Read(C_TooltipInfo.GetUnit, unit)
+  if type(data) ~= "table" or type(data.lines) ~= "table" then
+    return false, nil
+  end
+  local skinWord = type(UNIT_SKINNABLE_LEATHER) == "string" and UNIT_SKINNABLE_LEATHER:lower() or "skinnable"
+  local skinSkillName = LocalizedSkillName("skin")
+  local skinSkillLower = skinSkillName and skinSkillName:lower() or "skinning"
+  local isSkinnable, reqSkill = false, nil
+  for i = 2, #data.lines do
+    local line = data.lines[i]
+    local txt = type(line) == "table" and line.leftText or nil
+    if type(txt) == "string" and not Secret(txt) then
+      local low = txt:lower()
+      if low == skinWord or low:find(skinWord, 1, true) then
+        isSkinnable = true
+      end
+      if low:find(skinSkillLower, 1, true) or low:find("skinning", 1, true) then
+        local num = tonumber(txt:match("(%d+)"))
+        if num and num > 0 then
+          reqSkill = num
+          isSkinnable = true
+        end
+      end
+    end
+  end
+  return isSkinnable, reqSkill
+end
+
+-- Classic / Forever / TBC / Wrath Skinning skill requirement by creature level.
+local function SkinningSkillForLevel(level)
+  if type(level) ~= "number" or level < 1 or level > 80 then return nil end
+  if level <= 10 then return 1 end
+  if level <= 20 then return (level - 10) * 10 end
+  return level * 5
+end
+ns.SkinningSkillForLevel = SkinningSkillForLevel
+
 -- Returns a structured info table for a targeted node:
 --   {
 --     skillName = "Herbalism" | "Mining" | "Fishing" | "Lockpicking" | nil,
@@ -828,6 +874,28 @@ function ns.GetNodeDetails(kind, objID, rawName, opts)
       out.need = entry.levels[1]
       out.tooLow = (type(out.have) == "number" and out.need and out.have < out.need) or false
       out.colorHex = DifficultyHex(out.have, entry.levels, nil)
+    end
+  elseif kind == "skin" then
+    out.skillName = LocalizedSkillName("skin")
+    out.have = ns.GetPlayerSkillRank("skin")
+    local tipReq = nil
+    if not opts.skipTooltip then
+      local _, req = ns.ReadTooltipSkinInfo(opts.unit or "softinteract")
+      tipReq = req
+    end
+    local need = tipReq or SkinningSkillForLevel(opts.level)
+    if need then
+      out.need = need
+      local levels = { need, need + 25, need + 50, need + 100 }
+      if type(out.have) == "number" then
+        out.tooLow = out.have < need
+        out.colorHex = DifficultyHex(out.have, levels, nil)
+      elseif type(ns.IsTrained) == "function" and ns.IsTrained("skin") == false then
+        out.tooLow = true
+        out.colorHex = DIFF_HEX.red
+      else
+        out.colorHex = DifficultyHex(nil, levels, nil)
+      end
     end
   elseif kind == "treasure" then
     local tipLocked, tipReq = false, nil

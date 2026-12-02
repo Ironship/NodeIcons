@@ -96,6 +96,8 @@ def main():
     check("tier 1 resolves herb cursor atlas", u(herbRes.atlas), "Cursor_GatherHerbs_64")
     oreRes = ns.ResolveActionIcon("ore")
     check("tier 1 resolves ore cursor atlas", u(oreRes.atlas), "Cursor_Mine_64")
+    skinRes = ns.ResolveActionIcon("skin")
+    check("tier 1 resolves skin cursor atlas", u(skinRes.atlas), "Cursor_Skin_64")
     bobberRes = ns.ResolveActionIcon("bobber")
     check("tier 1 resolves fishing cursor atlas", u(bobberRes.atlas), "Cursor_FishingCursor_64")
     chestRes = ns.ResolveActionIcon("treasure")
@@ -212,8 +214,9 @@ def main():
     win = g.NodeIconsSettings
     check("/ni creates and shows settings window", win is not None and win._shown, True)
     check("window NOT added to UISpecialFrames (no gamepad taint)", len(g.UISpecialFrames), 0)
-    check("4 live preview mock nodes built", len(ns.previewNodes), 4)
+    check("5 live preview mock nodes built", len(ns.previewNodes), 5)
     check("preview nodes use native resolved icons", u(ns.previewNodes[1].widget.texture._atlas), "Cursor_GatherHerbs_64")
+    check("skin preview node uses native skin cursor atlas", u(ns.previewNodes[3].widget.texture._atlas), "Cursor_Skin_64")
 
     # Escape closes window cleanly out of combat
     lua.execute('NodeIconsSettings._scripts.OnKeyDown(NodeIconsSettings, "ESCAPE")')
@@ -439,12 +442,135 @@ def main():
     check("Retail GetProfessions Herbalism rank + mod", nsp.GetPlayerSkillRank("herb"), 230)
     check("Retail GetProfessions Fishing rank + mod", nsp.GetPlayerSkillRank("fish"), 325)
 
-    # 6. SavedVariables migration from partial older DB ---------------------------
+    # 6. Skinning: soft-target corpse, loot transition, hard target & skill reqs --
+    lua_skin = new_runtime()
+    gs = lua_skin.globals()
+    nss = gs.Mock.ns
+    ovs = nss.overlay
+
+    # Skill level formula benchmarks
+    check("Skinning level 5 -> 1", nss.SkinningSkillForLevel(5), 1)
+    check("Skinning level 15 -> 50", nss.SkinningSkillForLevel(15), 50)
+    check("Skinning level 20 -> 100", nss.SkinningSkillForLevel(20), 100)
+    check("Skinning level 40 -> 200", nss.SkinningSkillForLevel(40), 200)
+    check("Skinning level 60 -> 300", nss.SkinningSkillForLevel(60), 300)
+    check("Skinning boss level -1 -> nil", nss.SkinningSkillForLevel(-1), None)
+
+    # Living beast is NOT skinnable
+    lua_skin.execute("""
+        local p, i = Mock.makePlate("nameplate1", true)
+        Mock.plates.softinteract = p
+        Mock.soft.exists = true
+        Mock.soft.isGameObject = false
+        Mock.soft.isDead = false
+        Mock.soft.level = 10
+        Mock.soft.guid = "Creature-0-1-0-1-299-00001"
+        Mock.soft.name = "Timber Wolf"
+        Mock.soft.cursorAtlas = "Cursor_Skin_64"
+        Mock.soft.inRange = true
+        Mock.fire("PLAYER_SOFT_INTERACT_CHANGED", nil, Mock.soft.guid)
+    """)
+    check("living creature is not shown as skinnable", ovs.root._shown, False)
+
+    # Dead unlooted beast with LootAll cursor is NOT misclassified as treasure or skin
+    lua_skin.execute("""
+        Mock.soft.isDead = true
+        Mock.soft.cursorAtlas = "Cursor_LootAll_64"
+        Mock.fire("PLAYER_SOFT_INTERACT_CHANGED", nil, Mock.soft.guid)
+    """)
+    check("unlooted dead creature is not classified as treasure", nss.target.kind, None)
+    check("unlooted dead creature hides overlay", ovs.root._shown, False)
+
+    # Looting corpse transitions it to skinnable via LOOT_CLOSED
+    lua_skin.execute("""
+        Mock.soft.cursorAtlas = "Cursor_Skin_64"
+        Mock.fire("LOOT_CLOSED")
+    """)
+    check("LOOT_CLOSED detects newly skinnable soft-target", u(nss.target.kind), "skin")
+    check("skin overlay shown over soft-target corpse", ovs.root._shown, True)
+    check("skin cursor atlas applied", u(ovs.actionIcon._atlas), "Cursor_Skin_64")
+    check("level 10 mob requires Skinning 1", nss.target.details.need, 1)
+    check("Skinning 100 on level 10 mob is ready (not locked)", u(nss.target.state), "ready")
+    check("skin overlay label shows Skinning 1", "Skinning 1" in u(ovs.label._text), True)
+
+    # High-level dead beast (level 40 -> needs 200, player has 100 -> red + locked!)
+    lua_skin.execute("""
+        Mock.soft.guid = "Creature-0-1-0-1-731-00002"
+        Mock.soft.name = "King Bangalash"
+        Mock.soft.level = 40
+        Mock.fire("PLAYER_SOFT_INTERACT_CHANGED", nil, Mock.soft.guid)
+    """)
+    check("level 40 mob requires Skinning 200", nss.target.details.need, 200)
+    check("Skinning 100 < 200 marks tooLow + red + locked",
+          (nss.target.details.tooLow, u(nss.target.details.colorHex), u(nss.target.state)),
+          (True, "ff4040", "locked"))
+
+    # Hard target ("target") dead skinnable mob when softinteract is empty (detected via tooltip fallback!)
+    lua_skin.execute("""
+        Mock.soft.exists = false
+        Mock.soft.isDead = false
+        Mock.soft.guid = nil
+        Mock.soft.name = nil
+        Mock.soft.cursorAtlas = nil
+        Mock.plates.softinteract = nil
+        Mock.fire("PLAYER_SOFT_INTERACT_CHANGED", nil, nil)
+
+        local tp, ti = Mock.makePlate("nameplate5", true)
+        Mock.plates.target = tp
+        Mock.target.exists = true
+        Mock.target.isGameObject = false
+        Mock.target.isDead = true
+        Mock.target.level = 15
+        Mock.target.guid = "Creature-0-1-0-1-300-00003"
+        Mock.target.name = "Young Wolf"
+        Mock.target.cursorAtlas = nil
+        Mock.target.cursorTexture = nil
+        Mock.target.inRange = nil
+        Mock.target.interactDistance = true
+        Mock.target.tooltipLines = {
+            { leftText = "Young Wolf" },
+            { leftText = "Level 15 Beast" },
+            { leftText = "Skinnable" },
+        }
+        Mock.fire("PLAYER_TARGET_CHANGED")
+    """)
+    check("hard target skinnable corpse detected via tooltip", (u(nss.target.kind), u(nss.target.unit)), ("skin", "target"))
+    check("hard target skin overlay shown on target nameplate", ovs.root._shown, True)
+    check("hard target level 15 needs Skinning 50", nss.target.details.need, 50)
+    check("hard target Skinning 100 >= 50 is green & ready",
+          (u(nss.target.details.colorHex), u(nss.target.state)), ("40bf40", "ready"))
+
+    # Once skinned, tooltip/cursor clear -> UNIT_DYNAMIC_FLAGS hides overlay immediately
+    lua_skin.execute("""
+        Mock.target.tooltipLines = {
+            { leftText = "Young Wolf" },
+            { leftText = "Level 15 Beast" },
+        }
+        Mock.fire("UNIT_DYNAMIC_FLAGS", "target")
+    """)
+    check("skinned corpse hides overlay on UNIT_DYNAMIC_FLAGS", ovs.root._shown, False)
+
+    # Legacy skin cursor FileID & fallback
+    lua_skin_legacy = new_runtime(r"""
+        C_Texture = nil
+        Mock.fileIDs["Interface\\Cursor\\Skin"] = 136409
+    """)
+    check("tier 2 resolves skin legacy cursor FileID", lua_skin_legacy.globals().Mock.ns.ResolveActionIcon("skin").file, 136409)
+    lua_skin_fb = new_runtime(r"""
+        C_Texture = nil
+        Mock.fileIDs["Interface\\Cursor\\Skin"] = nil
+        Mock.fileIDs["Interface\\Cursor\\Skinning"] = nil
+    """)
+    fb_res = lua_skin_fb.globals().Mock.ns.ResolveActionIcon("skin")
+    check("tier 3 falls back to cropped skinning pelt icon",
+          (u(fb_res.file), fb_res.crop), ("Interface\\Icons\\INV_Misc_Pelt_Wolf_01", True))
+
+    # 7. SavedVariables migration from partial older DB ---------------------------
     lua_saved = new_runtime("NodeIconsDB = { size = 140, kinds = { ore = false } }")
     db2 = lua_saved.globals().Mock.ns.db
     check("saved size preserved", db2.size, 140)
     check("saved kind toggle preserved", db2.kinds.ore, False)
-    check("missing kind defaults filled", (db2.kinds.herb, db2.kinds.treasure, db2.kinds.bobber), (True, True, True))
+    check("missing kind defaults filled", (db2.kinds.herb, db2.kinds.skin, db2.kinds.treasure, db2.kinds.bobber), (True, True, True, True))
     check("missing scalar defaults filled",
           (db2.height, db2.brightness, db2.range, db2.animate, db2.showLabel, db2.showSkill, db2.showValue, db2.onlyTrained, db2.hideInInstances),
           (5, 100, 15, True, True, True, True, True, True))

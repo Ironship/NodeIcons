@@ -593,7 +593,7 @@ local function StatusText()
   if not (ns.db and ns.db.enabled) then
     return "Switched off. Your original game CVars are restored."
   end
-  return "Running. Walk up to a herb, vein, chest or fishing bobber."
+  return "Running. Walk up to a herb, vein, skinnable corpse, chest or fishing bobber."
 end
 
 local SAMPLE_PRICES = {
@@ -602,7 +602,11 @@ local SAMPLE_PRICES = {
 }
 
 local function BuildPreviewDetails(kind, sampleName, locked)
-  local opts = { skipTooltip = true, isPickLock = (kind == "treasure" and locked) }
+  local opts = {
+    skipTooltip = true,
+    isPickLock = (kind == "treasure" and locked),
+    level = kind == "skin" and 10 or nil,
+  }
   local d = ns.GetNodeDetails and ns.GetNodeDetails(kind, nil, sampleName, opts) or {}
   if kind == "bobber" and not d.need then
     d.skillName = ns.GetSkillLabel and ns.GetSkillLabel("fish") or "Fishing"
@@ -730,12 +734,15 @@ local function BuildPreviewPane(pane)
   scene:SetPoint("TOP", pane, "TOP", 0, -44)
 
   previewNodes = {}
-  local cols = 2
-  local cellW = cardW / cols
+  local topCount = math.min(3, #ns.KINDS)
+  local bottomCount = math.max(0, #ns.KINDS - topCount)
   local cellH = 104
   for i, info in ipairs(ns.KINDS) do
-    local col = (i - 1) % cols
-    local row = math.floor((i - 1) / cols)
+    local isTop = i <= topCount
+    local row = isTop and 0 or 1
+    local rowCount = isTop and topCount or bottomCount
+    local col = isTop and (i - 1) or (i - topCount - 1)
+    local cellW = cardW / math.max(1, rowCount)
     local slot = CreateFrame("Button", nil, scene)
     slot:SetSize(cellW - 8, cellH - 6)
     slot:SetPoint("TOPLEFT", scene, "TOPLEFT", 4 + col * cellW, -8 - row * cellH)
@@ -758,7 +765,7 @@ local function BuildPreviewPane(pane)
 
     local caption = slot:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     caption:SetPoint("BOTTOM", slot, "BOTTOM", 0, 2)
-    caption:SetText(info.label)
+    caption:SetText(info.shortLabel or info.label)
 
     slot:SetScript("OnClick", function()
       if ns.db.enabled and ns.IsKindEnabled(info.key) then
@@ -910,7 +917,7 @@ local function BuildSettingsPane(area)
   y = place(CheckRow(content, "Show required skill",
     function() return ns.db.showSkill end,
     function(v) ns.Set("showSkill", v) end,
-    { tooltip = "Displays the required Herbalism/Mining skill, Lockpicking skill for locked chests, or Fishing skill for your current zone, colored by your skill level.", enabledIf = enabledCheck }), y)
+    { tooltip = "Displays the required Herbalism/Mining/Skinning skill, Lockpicking skill for locked chests, or Fishing skill for your current zone, colored by your skill level.", enabledIf = enabledCheck }), y)
   y = place(CheckRow(content, "Show auction value",
     function() return ns.db.showValue end,
     function(v) ns.Set("showValue", v) end,
@@ -935,7 +942,7 @@ local function BuildSettingsPane(area)
   y = place(CheckRow(content, "Only my professions",
     function() return ns.db.onlyTrained end,
     function(v) ns.Set("onlyTrained", v) end,
-    { tooltip = "Only show herb and ore icons if this character has Herbalism or Mining.", enabledIf = enabledCheck }), y)
+    { tooltip = "Only show herb, ore and skinning icons if this character has Herbalism, Mining or Skinning.", enabledIf = enabledCheck }), y)
   y = place(CheckRow(content, "Hide in combat",
     function() return ns.db.hideInCombat end,
     function(v) ns.Set("hideInCombat", v) end,
@@ -1049,7 +1056,7 @@ local function CreateSettingsWindow()
   summary:SetPoint("TOPLEFT", MARGIN + 4, -summaryY)
   summary:SetPoint("TOPRIGHT", -MARGIN - 4, -summaryY)
   summary:SetJustifyH("LEFT")
-  summary:SetText("Shows a crisp native WoW action icon over nearby herbs, ore veins, treasure chests and your fishing bobber.")
+  summary:SetText("Shows a crisp native WoW action icon over nearby herbs, ore veins, skinnable corpses, treasure chests and your fishing bobber.")
 
   local cardsTop = summaryY + 24
   local okPane, pane = pcall(CreateFrame, "Frame", nil, f, "BackdropTemplate")

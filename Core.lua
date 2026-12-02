@@ -3,7 +3,7 @@
 
 local ADDON, ns = ...
 ns.ADDON = ADDON
-ns.VERSION = "0.1.2"
+ns.VERSION = "0.1.3"
 
 ------------------------------------------------------------------------
 -- Safe WoW API wrappers (Retail 12.x / Forever secret-value safe)
@@ -34,10 +34,11 @@ end
 ------------------------------------------------------------------------
 
 ns.KINDS = {
-  { key = "herb",     label = "Herbs",           sample = "Peacebloom" },
-  { key = "ore",      label = "Ore veins",       sample = "Copper Vein" },
-  { key = "treasure", label = "Treasure chests", sample = "Battered Chest" },
-  { key = "bobber",   label = "Fishing bobber",  sample = "Fishing Bobber" },
+  { key = "herb",     label = "Herbs",             shortLabel = "Herbs",    sample = "Peacebloom" },
+  { key = "ore",      label = "Ore veins",         shortLabel = "Ore",      sample = "Copper Vein" },
+  { key = "skin",     label = "Skinnable corpses", shortLabel = "Skinning", sample = "Timber Wolf" },
+  { key = "treasure", label = "Treasure chests",   shortLabel = "Chests",   sample = "Battered Chest" },
+  { key = "bobber",   label = "Fishing bobber",    shortLabel = "Bobber",   sample = "Fishing Bobber" },
 }
 
 ns.KIND_BY_KEY = {}
@@ -45,10 +46,11 @@ for _, k in ipairs(ns.KINDS) do
   ns.KIND_BY_KEY[k.key] = k
 end
 
-ns.PREVIEW_ORDER = { "herb", "ore", "treasure", "fish", "bobber" }
+ns.PREVIEW_ORDER = { "herb", "ore", "skin", "treasure", "fish", "bobber" }
 ns.PREVIEW_SAMPLES = {
   herb     = "Peacebloom",
   ore      = "Copper Vein",
+  skin     = "Timber Wolf",
   treasure = "Battered Chest",
   fish     = "Oily Blackmouth School",
   bobber   = "Fishing Bobber",
@@ -59,6 +61,7 @@ local DEFAULTS = {
   kinds = {
     herb = true,
     ore = true,
+    skin = true,
     treasure = true,
     bobber = true,
   },
@@ -233,6 +236,7 @@ end
 local FINDER_SPELLS = {
   herb = { 2383, 8387 },
   ore  = { 2580, 8388 },
+  skin = { 8613, 8617, 8618, 10768, 32678, 50305, 74522, 102216 },
 }
 
 -- Returns true if trained, false if confirmed untrained, nil if unknown.
@@ -339,7 +343,7 @@ local function HandleSlash(input)
     ns.ResetDefaults()
     ns.Print("settings reset to defaults.")
   else
-    ns.Print("/ni - settings; /ni on|off; /ni preview [herb|ore|treasure|fish|bobber]; /ni status; /ni reset")
+    ns.Print("/ni - settings; /ni on|off; /ni preview [herb|ore|skin|treasure|fish|bobber]; /ni status; /ni reset")
   end
 end
 ns.HandleSlash = HandleSlash

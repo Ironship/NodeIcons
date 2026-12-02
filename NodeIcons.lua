@@ -35,6 +35,15 @@ local ACTION_ICONS = {
     cursors = { "Interface\\Cursor\\Mine" },
     fallback = "Interface\\Icons\\Trade_Mining",
   },
+  skin = {
+    atlases = {
+      "Cursor_Skin_64", "Cursor_Skin_128",
+      "Cursor_Skinning_64", "Cursor_Skinning_128",
+      "Cursor_Skin_32", "Cursor_Skinning_32",
+    },
+    cursors = { "Interface\\Cursor\\Skin", "Interface\\Cursor\\Skinning" },
+    fallback = "Interface\\Icons\\INV_Misc_Pelt_Wolf_01",
+  },
   fish = FISH_ICON,
   bobber = FISH_ICON,
   treasure = {
@@ -312,6 +321,8 @@ local target = {
   name = nil,
   guid = nil,
   objID = nil,
+  unit = nil,
+  isCreature = false,
   details = nil,
   state = nil,
   plate = nil,
@@ -378,16 +389,17 @@ local function CheckPlate(plate)
   return plate
 end
 
-local function SoftPlate()
+local function PlateForUnit(unit)
+  unit = unit or SOFT
   if type(C_NamePlate) ~= "table" or type(C_NamePlate.GetNamePlateForUnit) ~= "function" then
     return nil
   end
-  local plate = CheckPlate(Read(C_NamePlate.GetNamePlateForUnit, SOFT))
+  local plate = CheckPlate(Read(C_NamePlate.GetNamePlateForUnit, unit))
   if plate then return plate end
   if type(UnitIsUnit) == "function" then
-    for unit in pairs(activeUnits) do
-      if Read(UnitIsUnit, unit, SOFT) == true then
-        plate = CheckPlate(Read(C_NamePlate.GetNamePlateForUnit, unit))
+    for active in pairs(activeUnits) do
+      if Read(UnitIsUnit, active, unit) == true then
+        plate = CheckPlate(Read(C_NamePlate.GetNamePlateForUnit, active))
         if plate then return plate end
       end
     end
@@ -395,8 +407,12 @@ local function SoftPlate()
   return nil
 end
 
+local function SoftPlate()
+  return PlateForUnit(target.unit or SOFT)
+end
+
 ------------------------------------------------------------------------
--- Soft-target node classification (cursor atlas/path/FileID + bobber)
+-- Soft-target node classification (cursor atlas/path/FileID + bobber + skinning)
 ------------------------------------------------------------------------
 
 local probe = root:CreateTexture(nil, "BACKGROUND")
@@ -407,6 +423,7 @@ local CURSOR_KEYWORDS = {
   { "herb",     "herb" },
   { "mine",     "ore" },
   { "mining",   "ore" },
+  { "skin",     "skin" },
   { "fishing",  "bobber" },
   { "lootall",  "treasure" },
   { "picklock", "treasure" },
@@ -417,6 +434,10 @@ local CURSOR_FILE_PATHS = {
   { "Interface\\Cursor\\UnableGatherHerbs",   "herb",     true,  false },
   { "Interface\\Cursor\\Mine",                "ore",      false, false },
   { "Interface\\Cursor\\UnableMine",          "ore",      true,  false },
+  { "Interface\\Cursor\\Skin",                "skin",     false, false },
+  { "Interface\\Cursor\\UnableSkin",          "skin",     true,  false },
+  { "Interface\\Cursor\\Skinning",            "skin",     false, false },
+  { "Interface\\Cursor\\UnableSkinning",      "skin",     true,  false },
   { "Interface\\Cursor\\FishingCursor",       "bobber",   false, false },
   { "Interface\\Cursor\\UnableFishingCursor", "bobber",   true,  false },
   { "Interface\\Cursor\\Fishing",             "bobber",   false, false },
@@ -468,9 +489,10 @@ local function MatchCursorText(text, kind, unable, isPickLock)
   return kind, unable, isPickLock
 end
 
-local function ReadCursor()
+local function ReadCursor(unit)
+  unit = unit or SOFT
   if type(SetUnitCursorTexture) ~= "function" then return nil, false, false end
-  local ok, set = pcall(SetUnitCursorTexture, probe, SOFT, nil, true)
+  local ok, set = pcall(SetUnitCursorTexture, probe, unit, nil, true)
   if not ok or set ~= true then return nil, false, false end
   local kind, unable, isPickLock = MatchCursorText(Read(probe.GetTexture, probe), nil, false, false)
   if type(probe.GetAtlas) == "function" then
@@ -500,62 +522,126 @@ local previewActive = false
 local previewToken = 0
 local inCombat = false
 
+local function IsDeadCreature(unit, guid)
+  if type(guid) == "string" and guid:find("^GameObject") then return false end
+  if Read(UnitIsGameObject, unit) == true then return false end
+  if Read(UnitIsPlayer, unit) == true then return false end
+  if Read(UnitExists, unit) ~= true then return false end
+  if Read(UnitIsDead, unit) ~= true then return false end
+  return true
+end
+
+local function TryClassifyCreature(unit, guid)
+  if Secret(guid) or type(guid) ~= "string" then
+    guid = Read(UnitGUID, unit)
+  end
+  if not IsDeadCreature(unit, guid) then return false end
+  local rawName = Read(UnitName, unit)
+  local cursorKind = ReadCursor(unit)
+  local kind = nil
+  if cursorKind == "skin" or cursorKind == "herb" or cursorKind == "ore" then
+    kind = cursorKind
+  elseif cursorKind == nil and ns.ReadTooltipSkinInfo and ns.ReadTooltipSkinInfo(unit) == true then
+    kind = "skin"
+  end
+  if not kind then
+    if unit == SOFT then
+      ns.statusReason = "dead creature " .. tostring(rawName or "?") .. " (not skinnable)"
+    end
+    return false
+  end
+  if not ns.IsKindEnabled(kind) then
+    ns.statusReason = tostring(rawName or kind) .. " (" .. kind .. " disabled)"
+    return true
+  end
+  if ns.db and ns.db.onlyTrained and ns.IsTrained(kind) == false then
+    ns.statusReason = tostring(rawName or kind) .. " (profession not trained)"
+    return true
+  end
+
+  target.guid = guid
+  target.unit = unit
+  target.isCreature = true
+  target.name = type(rawName) == "string" and rawName or nil
+  target.objID = nil
+  target.kind = kind
+  target.details = ns.GetNodeDetails and ns.GetNodeDetails(kind, nil, target.name, {
+    unit = unit,
+    level = Read(UnitLevel, unit),
+  }) or nil
+  ns.statusReason = "active: " .. tostring(rawName or kind) .. " [" .. kind .. (unit == "target" and ", target" or "") .. "]"
+  return true
+end
+
 local function Classify(guid)
   target.kind, target.name, target.objID, target.details = nil, nil, nil, nil
+  target.unit, target.isCreature = nil, false
   if Secret(guid) or type(guid) ~= "string" then
     guid = Read(UnitGUID, SOFT)
   end
   target.guid = guid
-  if not guid and not Read(UnitExists, SOFT) and not Read(UnitIsGameObject, SOFT) then
-    ns.statusReason = "no soft-target object"
-    return
-  end
-  if type(guid) == "string" and not guid:find("^GameObject") then
-    ns.statusReason = "soft-target is not a GameObject"
-    return
-  end
 
-  local rawName = Read(UnitName, SOFT)
-  local objID = type(guid) == "string" and tonumber(guid:match("^GameObject%-%d+%-%d+%-%d+%-%d+%-(%d+)")) or nil
-  local cursorKind, _, isPickLock = ReadCursor()
-  local kind = nil
-  if objID == BOBBER_OBJECT_ID then
-    kind = "bobber"
-  else
-    local entry = ns.LookupNodeEntry and ns.LookupNodeEntry(objID, rawName) or nil
-    if entry and entry.kind then
-      kind = entry.kind
-    elseif cursorKind == "bobber" or (not cursorKind and not objID and IsFishing()) then
+  local hasSoft = guid ~= nil or Read(UnitExists, SOFT) == true or Read(UnitIsGameObject, SOFT) == true
+  local softIsGameObject = (type(guid) == "string" and guid:find("^GameObject") ~= nil)
+    or (guid == nil and hasSoft and Read(UnitIsGameObject, SOFT) == true)
+    or (guid == nil and hasSoft and Read(UnitIsDead, SOFT) ~= true)
+
+  if hasSoft and softIsGameObject then
+    local rawName = Read(UnitName, SOFT)
+    local objID = type(guid) == "string" and tonumber(guid:match("^GameObject%-%d+%-%d+%-%d+%-%d+%-(%d+)")) or nil
+    local cursorKind, _, isPickLock = ReadCursor(SOFT)
+    local kind = nil
+    if objID == BOBBER_OBJECT_ID then
       kind = "bobber"
     else
-      kind = cursorKind
+      local entry = ns.LookupNodeEntry and ns.LookupNodeEntry(objID, rawName) or nil
+      if entry and entry.kind then
+        kind = entry.kind
+      elseif cursorKind == "bobber" or (not cursorKind and not objID and IsFishing()) then
+        kind = "bobber"
+      else
+        kind = cursorKind
+      end
     end
+
+    target.name = type(rawName) == "string" and rawName or nil
+    target.objID = objID
+    if not kind then
+      ns.statusReason = "object " .. tostring(rawName or "?") .. " (not herb/ore/chest/bobber)"
+    elseif not ns.IsKindEnabled(kind) then
+      ns.statusReason = tostring(rawName or kind) .. " (" .. kind .. " disabled)"
+      return
+    elseif ns.db and ns.db.onlyTrained and ns.IsTrained(kind) == false then
+      ns.statusReason = tostring(rawName or kind) .. " (profession not trained)"
+      return
+    else
+      target.unit = SOFT
+      target.kind = kind
+      target.details = ns.GetNodeDetails and ns.GetNodeDetails(kind, objID, target.name, { isPickLock = isPickLock }) or nil
+      ns.statusReason = "active: " .. tostring(rawName or kind) .. " [" .. kind .. "]"
+      return
+    end
+  elseif hasSoft then
+    ns.statusReason = "soft-target is not a GameObject or skinnable corpse"
+    if TryClassifyCreature(SOFT, guid) then
+      return
+    end
+  else
+    ns.statusReason = "no soft-target object"
   end
 
-  target.name = type(rawName) == "string" and rawName or nil
-  target.objID = objID
-  if not kind then
-    ns.statusReason = "object " .. tostring(rawName or "?") .. " (not herb/ore/chest/bobber)"
-    return
-  end
-  if not ns.IsKindEnabled(kind) then
-    ns.statusReason = tostring(rawName or kind) .. " (" .. kind .. " disabled)"
-    return
-  end
-  if ns.db and ns.db.onlyTrained and ns.IsTrained(kind) == false then
-    ns.statusReason = tostring(rawName or kind) .. " (profession not trained)"
-    return
-  end
-
-  target.kind = kind
-  target.details = ns.GetNodeDetails and ns.GetNodeDetails(kind, objID, target.name, { isPickLock = isPickLock }) or nil
-  ns.statusReason = "active: " .. tostring(rawName or kind) .. " [" .. kind .. "]"
+  -- Fallback: hard target is a dead skinnable creature
+  TryClassifyCreature("target", nil)
 end
 
 local function ReadState()
+  local unit = target.unit or SOFT
   if target.details and target.details.tooLow then return "locked" end
-  local _, unable = ReadCursor()
-  local inRange = type(UnitIsInInteractRange) == "function" and Read(UnitIsInInteractRange, SOFT)
+  local _, unable = ReadCursor(unit)
+  local inRange = type(UnitIsInInteractRange) == "function" and Read(UnitIsInInteractRange, unit)
+  if inRange == nil and unit == "target" and type(CheckInteractDistance) == "function" then
+    inRange = Read(CheckInteractDistance, unit, 3)
+  end
   if inRange == false then return "far" end
   if unable then
     return inRange == true and "locked" or "far"
@@ -637,6 +723,25 @@ Refresh = function()
     ticker:SetScript("OnUpdate", nil)
     return
   end
+  if target.isCreature then
+    local unit = target.unit or SOFT
+    if not IsDeadCreature(unit, Read(UnitGUID, unit)) then
+      target.kind, target.isCreature = nil, false
+      HideOverlay()
+      ticker:SetScript("OnUpdate", nil)
+      return
+    end
+    local cursorKind = ReadCursor(unit)
+    local stillValid = (cursorKind == target.kind)
+      or (cursorKind == nil and target.kind == "skin"
+        and ns.ReadTooltipSkinInfo and ns.ReadTooltipSkinInfo(unit) == true)
+    if not stillValid then
+      target.kind, target.isCreature = nil, false
+      HideOverlay()
+      ticker:SetScript("OnUpdate", nil)
+      return
+    end
+  end
   ticker:SetScript("OnUpdate", OnTick)
   local plate = SoftPlate()
   if not plate then
@@ -671,7 +776,7 @@ function ns.OnIconSettingsChanged(key)
     return
   end
   if key == "enabled" or key == "kinds" or key == "onlyTrained" or key == "reset" then
-    NewTarget(target.guid)
+    NewTarget(nil)
     return
   end
   if root:IsShown() then
@@ -696,7 +801,10 @@ function ns.StartPreview(kind)
   target.kind = kind
   target.name = ns.PREVIEW_SAMPLES[kind] or "Node"
   target.objID = nil
-  target.details = ns.GetNodeDetails and ns.GetNodeDetails(kind, nil, target.name) or nil
+  target.details = ns.GetNodeDetails and ns.GetNodeDetails(kind, nil, target.name, {
+    skipTooltip = true,
+    level = kind == "skin" and 10 or nil,
+  }) or nil
   if target.details and not target.details.priceText and (kind == "herb" or kind == "ore" or kind == "fish") and ns.FormatMoney then
     local samplePrice = kind == "ore" and 12000 or (kind == "fish" and 8500 or 4500)
     target.details.price = samplePrice
@@ -768,7 +876,7 @@ function ns.PrintDebug()
     .. (target.state and (" (" .. target.state .. ")") or "")
     .. " [" .. plateInfo .. "]")
   local icons = {}
-  for _, k in ipairs({ "herb", "ore", "treasure", "bobber" }) do
+  for _, k in ipairs({ "herb", "ore", "skin", "treasure", "bobber" }) do
     local res = ns.ResolveActionIcon(k)
     icons[#icons + 1] = k .. "=" .. tostring(res.atlas or res.file)
   end
@@ -791,6 +899,10 @@ events:RegisterEvent("VARIABLES_LOADED")
 events:RegisterEvent("PLAYER_ENTERING_WORLD")
 events:RegisterEvent("PLAYER_LOGOUT")
 events:RegisterEvent("PLAYER_SOFT_INTERACT_CHANGED")
+events:RegisterEvent("PLAYER_TARGET_CHANGED")
+events:RegisterEvent("LOOT_CLOSED")
+pcall(events.RegisterEvent, events, "UNIT_DYNAMIC_FLAGS")
+pcall(events.RegisterEvent, events, "UNIT_FLAGS")
 events:RegisterEvent("NAME_PLATE_UNIT_ADDED")
 events:RegisterEvent("NAME_PLATE_UNIT_REMOVED")
 events:RegisterEvent("PLAYER_REGEN_DISABLED")
@@ -808,22 +920,46 @@ local function HookAuctionMaster()
       and type(AuctionMaster.API.AddDataChangeListener) == "function" then
     auctionMasterHooked = true
     pcall(AuctionMaster.API.AddDataChangeListener, function()
-      if target.guid then NewTarget(target.guid) end
+      if target.guid then NewTarget(nil) end
       if type(ns.RefreshUI) == "function" then ns.RefreshUI() end
     end)
   end
 end
 
 local cvarReapplyQueued = false
+local lootRecheckQueued = false
 events:SetScript("OnEvent", function(_, event, a, b)
   if not ns.db then return end
   if event == "PLAYER_SOFT_INTERACT_CHANGED" then
     NewTarget(b)
+  elseif event == "PLAYER_TARGET_CHANGED" then
+    if target.unit == "target" or not target.kind then
+      NewTarget(nil)
+    end
+  elseif event == "UNIT_DYNAMIC_FLAGS" or event == "UNIT_FLAGS" then
+    if (a == SOFT or a == "target") and (target.isCreature or not target.kind) then
+      NewTarget(nil)
+    end
+  elseif event == "LOOT_CLOSED" then
+    if target.isCreature or not target.kind then
+      NewTarget(nil)
+      if not target.kind and not lootRecheckQueued
+          and type(C_Timer) == "table" and type(C_Timer.After) == "function" then
+        lootRecheckQueued = true
+        C_Timer.After(0.2, function()
+          lootRecheckQueued = false
+          if not previewActive and (target.isCreature or not target.kind) then
+            NewTarget(nil)
+          end
+        end)
+      end
+    end
   elseif event == "NAME_PLATE_UNIT_ADDED" then
     if type(a) == "string" and not Secret(a) then activeUnits[a] = true end
     if target.kind and not root:IsShown() then
       Refresh()
-    elseif not target.kind and type(UnitIsUnit) == "function" and Read(UnitIsUnit, a, SOFT) == true then
+    elseif not target.kind and type(UnitIsUnit) == "function"
+        and (Read(UnitIsUnit, a, SOFT) == true or Read(UnitIsUnit, a, "target") == true) then
       NewTarget(nil)
     end
   elseif event == "NAME_PLATE_UNIT_REMOVED" then
@@ -846,7 +982,7 @@ events:SetScript("OnEvent", function(_, event, a, b)
     Refresh()
   elseif event == "SKILL_LINES_CHANGED" or event == "ZONE_CHANGED_NEW_AREA"
       or event == "ZONE_CHANGED" or event == "ZONE_CHANGED_INDOORS" then
-    if target.guid then NewTarget(target.guid) end
+    if target.guid then NewTarget(nil) end
     if type(ns.RefreshUI) == "function" then ns.RefreshUI() end
   elseif event == "CVAR_UPDATE" then
     if type(a) == "string" and ns.MANAGED_CVARS_LOWER[a:lower()] and ns.db.enabled then

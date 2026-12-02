@@ -7,6 +7,7 @@ This way its compatibile with any gathering addon you like.
 
 *   **Herbs** — herbalism gather cursor icon
 *   **Ore veins** — mining pickaxe cursor icon
+*   **Skinnable corpses** — skinning knife cursor icon
 *   **Treasure chests** — loot / lockpick cursor icon
 *   **Fishing bobber** — fishing hook cursor icon
 
@@ -34,7 +35,7 @@ This way its compatibile with any gathering addon you like.
 
 - `/ni` or `/nodeicons` — toggle the settings window
 - `/ni on` / `/ni off` — enable or disable NodeIcons
-- `/ni preview [herb|ore|treasure|fish|bobber]` — preview the real overlay in the center of your screen
+- `/ni preview [herb|ore|skin|treasure|fish|bobber]` — preview the real overlay in the center of your screen
 - `/ni status` — print target classification, nameplate anchoring, and CVar diagnostics
 - `/ni reset` — reset all settings to defaults
 
