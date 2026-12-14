@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.4
+
+- Print a one-time chat note when another soft-target addon (GatherLabels, Lueur, QuestGlint) is loaded, so overlapping soft-target CVar management is visible instead of only appearing in `/ni status`.
+- README: document skinning in the intro and fix typos.
+
 ## 0.1.3
 
 - Added **Skinning** icon support for skinnable corpses (both soft-targeted `softinteract` and hard-targeted `target` dead creatures with a nameplate), using WoW's native skinning cursor art (`Cursor_Skin_*` → `Interface\Cursor\Skin` → `INV_Misc_Pelt_Wolf_01`).

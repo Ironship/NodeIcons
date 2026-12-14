@@ -1,9 +1,9 @@
-Really simple and small addon which shows icon over herb, mining node or fishing bobber instead of glow or sparks. I just like the look. Also shows expected value of gathered nodes based on AH values.
+Small addon that shows a native action icon over herbs, ore veins, skinnable corpses, treasure chests and your fishing bobber instead of glow or sparks. I just like the look. Also shows the expected value of gathered nodes based on auction house prices and the required gathering skill.
 
 - No minimap changes
 - No map changes
 
-This way its compatibile with any gathering addon you like.
+This way it is compatible with any gathering addon you like.
 
 *   **Herbs** — herbalism gather cursor icon
 *   **Ore veins** — mining pickaxe cursor icon
@@ -15,7 +15,7 @@ This way its compatibile with any gathering addon you like.
 
 # Features
 
-*   auction hause values
+*   auction house values
 *   required skill level
 *   gamepad mode support
 

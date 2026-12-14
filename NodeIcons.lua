@@ -1013,8 +1013,17 @@ events:SetScript("OnEvent", function(_, event, a, b)
 end)
 ns.eventsFrame = events
 
+local function WarnOtherSoftTargetAddons()
+  if not (ns.db and ns.db.enabled) then return end
+  local others = ns.DetectOtherAddons()
+  if #others == 0 or ns.db.warnedOtherAddons == true then return end
+  ns.db.warnedOtherAddons = true
+  ns.Print("Note: " .. table.concat(others, ", ") .. " also manages soft-target options; if soft targeting or icons misbehave, disable one of them.")
+end
+
 function ns.OnAddonLoaded()
   ns.ApplyCVars()
+  WarnOtherSoftTargetAddons()
   HookAuctionMaster()
   if type(ns.RegisterOptionsLauncher) == "function" then
     ns.RegisterOptionsLauncher()
