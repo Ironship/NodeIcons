@@ -805,8 +805,8 @@ function ns.StartPreview(kind)
     skipTooltip = true,
     level = kind == "skin" and 10 or nil,
   }) or nil
-  if target.details and not target.details.priceText and (kind == "herb" or kind == "ore" or kind == "fish") and ns.FormatMoney then
-    local samplePrice = kind == "ore" and 12000 or (kind == "fish" and 8500 or 4500)
+  if target.details and not target.details.priceText and (kind == "herb" or kind == "ore" or kind == "fish" or kind == "skin") and ns.FormatMoney then
+    local samplePrice = kind == "ore" and 12000 or (kind == "fish" and 8500 or (kind == "skin" and 6200 or 4500))
     target.details.price = samplePrice
     target.details.priceText = ns.FormatMoney(samplePrice)
   end
@@ -914,15 +914,25 @@ events:RegisterEvent("ZONE_CHANGED")
 events:RegisterEvent("ZONE_CHANGED_INDOORS")
 
 local auctionMasterHooked = false
-local function HookAuctionMaster()
-  if auctionMasterHooked then return end
-  if type(AuctionMaster) == "table" and type(AuctionMaster.API) == "table"
+local goldwrightHooked = false
+local function HookPriceProviders()
+  if not auctionMasterHooked and type(AuctionMaster) == "table" and type(AuctionMaster.API) == "table"
       and type(AuctionMaster.API.AddDataChangeListener) == "function" then
     auctionMasterHooked = true
     pcall(AuctionMaster.API.AddDataChangeListener, function()
       if target.guid then NewTarget(nil) end
       if type(ns.RefreshUI) == "function" then ns.RefreshUI() end
     end)
+  end
+  if not goldwrightHooked and type(GoldwrightAPI) == "table"
+      and type(GoldwrightAPI.RegisterCallback) == "function" then
+    goldwrightHooked = true
+    local function onPriceUpdate()
+      if target.guid then NewTarget(nil) end
+      if type(ns.RefreshUI) == "function" then ns.RefreshUI() end
+    end
+    pcall(GoldwrightAPI.RegisterCallback, "READY", onPriceUpdate)
+    pcall(GoldwrightAPI.RegisterCallback, "PRICES_CHANGED", onPriceUpdate)
   end
 end
 
@@ -1003,7 +1013,7 @@ events:SetScript("OnEvent", function(_, event, a, b)
     ns.ApplyCVars()
   elseif event == "PLAYER_ENTERING_WORLD" then
     inCombat = (type(UnitAffectingCombat) == "function" and Read(UnitAffectingCombat, "player")) == true
-    HookAuctionMaster()
+    HookPriceProviders()
     ns.ApplyCVars()
     NewTarget(nil)
   elseif event == "PLAYER_LOGOUT" then
@@ -1024,7 +1034,7 @@ end
 function ns.OnAddonLoaded()
   ns.ApplyCVars()
   WarnOtherSoftTargetAddons()
-  HookAuctionMaster()
+  HookPriceProviders()
   if type(ns.RegisterOptionsLauncher) == "function" then
     ns.RegisterOptionsLauncher()
   end

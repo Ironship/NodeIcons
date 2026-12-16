@@ -599,6 +599,7 @@ end
 local SAMPLE_PRICES = {
   herb = 4500,     -- 45s
   ore  = 12000,    -- 1g 20s
+  skin = 6200,     -- 62s
 }
 
 local function BuildPreviewDetails(kind, sampleName, locked)

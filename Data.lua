@@ -48,9 +48,20 @@ end
 function ns.GetAuctionPrice(itemID)
   if type(itemID) ~= "number" or itemID <= 0 then return nil end
 
-  -- 1. Goldwright (WoW: Forever / Classic / Retail market data packs & live scans)
+  -- 1. Goldwright (public GoldwrightAPI v1+ or internal Goldwright.ItemData)
+  if type(GoldwrightAPI) == "table" and type(GoldwrightAPI.GetPrice) == "function" then
+    local p = PositiveNumber(Read(GoldwrightAPI.GetPrice, itemID, "market"))
+      or PositiveNumber(Read(GoldwrightAPI.GetPrice, itemID, "min"))
+      or PositiveNumber(Read(GoldwrightAPI.GetPrice, itemID, "normal"))
+    if p then return p, "Goldwright" end
+  end
   if type(Goldwright) == "table" and type(Goldwright.ItemData) == "function" then
-    local data = Read(Goldwright.ItemData, itemID)
+    local ready = true
+    if type(Goldwright.LoadPack) == "function" and Goldwright.pack == nil then
+      local scans = type(Goldwright.HouseScans) == "function" and Read(Goldwright.HouseScans) or nil
+      ready = type(scans) == "table" and next(scans) ~= nil
+    end
+    local data = ready and Read(Goldwright.ItemData, itemID) or nil
     if type(data) == "table" then
       local house = type(Goldwright.House) == "function" and Read(Goldwright.House) or Goldwright.house
       local side = (type(house) == "table" and type(house.side) == "string" and house.side)
@@ -134,7 +145,10 @@ end
 
 function ns.DetectAuctionProviders()
   local list = {}
-  if type(Goldwright) == "table" and type(Goldwright.ItemData) == "function" then list[#list + 1] = "Goldwright" end
+  if (type(GoldwrightAPI) == "table" and type(GoldwrightAPI.GetPrice) == "function")
+      or (type(Goldwright) == "table" and type(Goldwright.ItemData) == "function") then
+    list[#list + 1] = "Goldwright"
+  end
   if type(AuctionMaster) == "table" and type(AuctionMaster.API) == "table" then list[#list + 1] = "AuctionMaster" end
   if type(Auctionator) == "table" and type(Auctionator.API) == "table" and type(Auctionator.API.v1) == "table" then
     list[#list + 1] = "Auctionator"
@@ -334,7 +348,7 @@ AddNode("herb", "Moonroot", { 439810 }, nil, { 250 })
 AddNode("herb", "Star Lotus", { 439762 }, nil, { 250 })
 AddNode("herb", "Hyjal Silphium", { 654624 }, nil, { 1 })
 AddNode("herb", "Tomb Weed", { 694732 }, nil, { 1 })
-AddNode("herb", "Demonsage", { 566786 }, nil, { 300 })
+AddNode("herb", "Demonsage", { 566786 }, 248821, { 300 })
 
 -- TBC Herbs
 AddNode("herb", "Felweed", { 181270 }, 22785, { 300, 325, 350, 400 })
@@ -389,10 +403,10 @@ AddNode("ore", "Lesser Bloodstone Deposit", { 2653 }, 4278, { 75 })
 AddNode("ore", "Indurium Mineral Vein", { 19903 }, 5833, { 150 })
 AddNode("ore", { "Small Obsidian Chunk", "Large Obsidian Chunk" }, { 181068, 181069 }, 22202, { 305 })
 -- WoW: Forever ores
-AddNode("ore", "Cold Iron Deposit", { 439558 }, nil, { 125 })
-AddNode("ore", "Fool's Gold Vein", { 439628 }, nil, { 175 })
-AddNode("ore", "Starsilver Vein", { 439778 }, nil, { 245 })
-AddNode("ore", "Greater Moonstone Formation", { 439815 }, nil, { 245 })
+AddNode("ore", "Cold Iron Deposit", { 439558 }, 2772, { 125 })
+AddNode("ore", "Fool's Gold Vein", { 439628 }, 2776, { 175 })
+AddNode("ore", "Starsilver Vein", { 439778 }, 7911, { 245 })
+AddNode("ore", "Greater Moonstone Formation", { 439815 }, 2775, { 245 })
 AddNode("ore", "Heavy Thorium Vein", { 566779 }, 10620, { 300 })
 AddNode("ore", { "Chunk of Amber", "Large Chunk of Amber" }, { 656332, 656333 }, 2770, { 1 })
 
@@ -825,6 +839,37 @@ local function SkinningSkillForLevel(level)
 end
 ns.SkinningSkillForLevel = SkinningSkillForLevel
 
+-- Expected primary leather itemID from skinning a creature of the given level
+-- (or required skinning skill when creature level is unknown / boss -1).
+local function SkinningItemForLevel(level, reqSkill)
+  if type(level) == "number" and level >= 1 then
+    if level <= 6  then return 2934 end   -- Ruined Leather Scraps
+    if level <= 18 then return 2318 end   -- Light Leather
+    if level <= 28 then return 2319 end   -- Medium Leather
+    if level <= 38 then return 4234 end   -- Heavy Leather
+    if level <= 48 then return 4304 end   -- Thick Leather
+    if level <= 60 then return 8170 end   -- Rugged Leather
+    if level <= 70 then return 21887 end  -- Knothide Leather
+    if level <= 80 then return 33568 end  -- Borean Leather
+    if level <= 85 then return 52976 end  -- Savage Leather
+    if level <= 90 then return 72120 end  -- Exotic Leather
+    return nil
+  end
+  if type(reqSkill) == "number" and reqSkill >= 1 then
+    if reqSkill >= 475 then return 72120 end  -- Exotic Leather
+    if reqSkill >= 425 then return 52976 end  -- Savage Leather
+    if reqSkill >= 355 then return 33568 end  -- Borean Leather
+    if reqSkill >= 305 then return 21887 end  -- Knothide Leather
+    if reqSkill >= 245 then return 8170 end   -- Rugged Leather
+    if reqSkill >= 195 then return 4304 end   -- Thick Leather
+    if reqSkill >= 145 then return 4234 end   -- Heavy Leather
+    if reqSkill >= 90  then return 2319 end   -- Medium Leather
+    return 2318                               -- Light Leather
+  end
+  return nil
+end
+ns.SkinningItemForLevel = SkinningItemForLevel
+
 -- Returns a structured info table for a targeted node:
 --   {
 --     skillName = "Herbalism" | "Mining" | "Fishing" | "Lockpicking" | nil,
@@ -884,6 +929,7 @@ function ns.GetNodeDetails(kind, objID, rawName, opts)
       tipReq = req
     end
     local need = tipReq or SkinningSkillForLevel(opts.level)
+    out.itemID = SkinningItemForLevel(opts.level, need)
     if need then
       out.need = need
       local levels = { need, need + 25, need + 50, need + 100 }

@@ -550,6 +550,55 @@ def main():
     """)
     check("skinned corpse hides overlay on UNIT_DYNAMIC_FLAGS", ovs.root._shown, False)
 
+    # Skinning AH value lookup by creature level & boss skill fallback + GoldwrightAPI
+    check("Skinning item level 4 -> Ruined Leather Scraps (2934)", nss.SkinningItemForLevel(4), 2934)
+    check("Skinning item level 10 -> Light Leather (2318)", nss.SkinningItemForLevel(10), 2318)
+    check("Skinning item level 22 -> Medium Leather (2319)", nss.SkinningItemForLevel(22), 2319)
+    check("Skinning item level 35 -> Heavy Leather (4234)", nss.SkinningItemForLevel(35), 4234)
+    check("Skinning item level 45 -> Thick Leather (4304)", nss.SkinningItemForLevel(45), 4304)
+    check("Skinning item level 58 -> Rugged Leather (8170)", nss.SkinningItemForLevel(58), 8170)
+    check("Skinning item boss level -1 with reqSkill 300 -> Rugged Leather (8170)", nss.SkinningItemForLevel(-1, 300), 8170)
+
+    lua_skin_val = new_runtime("""
+        GoldwrightAPI = {
+            version = 3,
+            GetPrice = function(id, kind)
+                if id == 2318 and kind == "market" then return 1250 end
+                if id == 4304 and kind == "normal" then return 6500 end
+                return nil
+            end,
+        }
+    """)
+    gsv = lua_skin_val.globals()
+    nssv, ovsv = gsv.Mock.ns, gsv.Mock.ns.overlay
+    lua_skin_val.execute("""
+        Mock.skills[393] = { rank = 250, modifier = 0, name = "Skinning" }
+        Mock.knownSpells[8613] = true
+        local sp, si = Mock.makePlate("nameplate6", true)
+        Mock.plates.softinteract = sp
+        Mock.soft.exists = true
+        Mock.soft.isGameObject = false
+        Mock.soft.isDead = true
+        Mock.soft.level = 12
+        Mock.soft.guid = "Creature-0-1-0-1-299-00009"
+        Mock.soft.name = "Crag Boar"
+        Mock.soft.cursorAtlas = "Cursor_Skin_64"
+        Mock.soft.inRange = true
+        Mock.fire("PLAYER_SOFT_INTERACT_CHANGED", nil, Mock.soft.guid)
+    """)
+    check("skinning soft-target resolves Light Leather itemID", nssv.target.details.itemID, 2318)
+    check("skinning soft-target gets GoldwrightAPI market price", nssv.target.details.price, 1250)
+    check("skinning overlay label includes formatted AH value", "UI-SilverIcon" in u(ovsv.label._text), True)
+
+    lua_skin_val.execute("""
+        Mock.soft.level = 42
+        Mock.soft.guid = "Creature-0-1-0-1-731-00010"
+        Mock.soft.name = "Stranglethorn Tiger"
+        Mock.fire("PLAYER_SOFT_INTERACT_CHANGED", nil, Mock.soft.guid)
+    """)
+    check("level 42 skinning corpse resolves Thick Leather via normal price",
+          (nssv.target.details.itemID, nssv.target.details.price), (4304, 6500))
+
     # Legacy skin cursor FileID & fallback
     lua_skin_legacy = new_runtime(r"""
         C_Texture = nil
