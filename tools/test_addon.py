@@ -57,7 +57,7 @@ def main():
     check("SoftTargetIconInteract set to 1 (KBM)", u(g.Mock.cvars.SoftTargetIconInteract), "1")
     check("SoftTargetLowPriorityIcons set to 1 (KBM)", u(g.Mock.cvars.SoftTargetLowPriorityIcons), "1")
     check("SoftTargetIconGameObject set to 1", u(g.Mock.cvars.SoftTargetIconGameObject), "1")
-    check("SoftTargetNameplateInteract set to 1", u(g.Mock.cvars.SoftTargetNameplateInteract), "1")
+    check("SoftTargetNameplateInteract untouched at login (no node target)", u(g.Mock.cvars.SoftTargetNameplateInteract), "0")
     check("nameplateGameObjectMaxDistance bumped to 60", u(g.Mock.cvars.nameplateGameObjectMaxDistance), "60")
     check("original SoftTargetInteract backed up", u(db.savedCVars.SoftTargetInteract), "1")
     check("original SoftTargetIconInteract backed up", u(db.savedCVars.SoftTargetIconInteract), "0")
@@ -123,6 +123,7 @@ def main():
     check("iconBob playing while animate=true", lua.eval("Mock.ns.overlay.iconBob:IsPlaying()"), True)
     check("no pop yet while far", ov.iconPop._playCount, 0)
     check("anchored to visible Blizzard icon", lua.eval("Mock.ns.overlay.root._points[1][2] == Mock._testIcon"), True)
+    check("SoftTargetNameplateInteract set to 1 for node target", u(g.Mock.cvars.SoftTargetNameplateInteract), "1")
 
     # Walk into interact range -> ready + pop!
     lua.execute("""
@@ -186,6 +187,7 @@ def main():
     """)
     check("secret guid safely hides overlay", ov.root._shown, False)
     check("hiding overlay clears restricted anchor points", lua.eval("#Mock.ns.overlay.root._points"), 0)
+    check("SoftTargetNameplateInteract restored with no node target", u(g.Mock.cvars.SoftTargetNameplateInteract), "0")
 
     # Disabling NodeIcons restores original CVars cleanly
     lua.execute('SlashCmdList.NODEICONS("off")')
@@ -471,6 +473,7 @@ def main():
         Mock.fire("PLAYER_SOFT_INTERACT_CHANGED", nil, Mock.soft.guid)
     """)
     check("living creature is not shown as skinnable", ovs.root._shown, False)
+    check("SoftTargetNameplateInteract stays 0 for living unit target", u(gs.Mock.cvars.SoftTargetNameplateInteract), "0")
 
     # Dead unlooted beast with LootAll cursor is NOT misclassified as treasure or skin
     lua_skin.execute("""
@@ -492,6 +495,7 @@ def main():
     check("level 10 mob requires Skinning 1", nss.target.details.need, 1)
     check("Skinning 100 on level 10 mob is ready (not locked)", u(nss.target.state), "ready")
     check("skin overlay label shows Skinning 1", "Skinning 1" in u(ovs.label._text), True)
+    check("SoftTargetNameplateInteract set to 1 for skinnable corpse", u(gs.Mock.cvars.SoftTargetNameplateInteract), "1")
 
     # High-level dead beast (level 40 -> needs 200, player has 100 -> red + locked!)
     lua_skin.execute("""

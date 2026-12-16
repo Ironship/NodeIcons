@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.6
+
+- The soft-target nameplate (`SoftTargetNameplateInteract`) is now only switched on while the current target is something NodeIcons draws on (a herb/ore/chest node, your fishing bobber, or a skinnable corpse). Facing a quest giver or other NPC no longer puts a health bar nameplate over its head, so its quest icon is no longer duplicated either. Your own setting is restored in between.
+
 ## 0.1.5
 
 - Added Auction House value display for **Skinning** corpses (`ns.SkinningItemForLevel` maps creature level — or tooltip Skinning requirement for boss/unknown levels — to the expected leather tier from Ruined Leather Scraps through Exotic Leather), plus preview sample pricing in `/ni` and `/ni preview skin`.

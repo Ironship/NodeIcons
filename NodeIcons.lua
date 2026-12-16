@@ -411,6 +411,17 @@ local function SoftPlate()
   return PlateForUnit(target.unit or SOFT)
 end
 
+-- The soft-target nameplate CVar is only wanted while the current target
+-- is something we draw on (a game-object node, bobber, or skinnable
+-- corpse); see DesiredCVars in Core.lua.
+function ns.NeedsSoftPlate()
+  return target.kind ~= nil
+end
+
+local function SyncCVars()
+  if ns.ApplyCVars then ns.ApplyCVars() end
+end
+
 ------------------------------------------------------------------------
 -- Soft-target node classification (cursor atlas/path/FileID + bobber + skinning)
 ------------------------------------------------------------------------
@@ -728,6 +739,7 @@ Refresh = function()
     if not IsDeadCreature(unit, Read(UnitGUID, unit)) then
       target.kind, target.isCreature = nil, false
       HideOverlay()
+      SyncCVars()
       ticker:SetScript("OnUpdate", nil)
       return
     end
@@ -738,6 +750,7 @@ Refresh = function()
     if not stillValid then
       target.kind, target.isCreature = nil, false
       HideOverlay()
+      SyncCVars()
       ticker:SetScript("OnUpdate", nil)
       return
     end
@@ -755,6 +768,7 @@ local function NewTarget(guid)
   if previewActive then return end
   HideOverlay()
   Classify(guid)
+  SyncCVars()
   Refresh()
 end
 

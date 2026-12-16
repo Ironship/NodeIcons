@@ -181,11 +181,20 @@ local function DesiredCVars()
   wantedCVars.SoftTargetInteractArc = "2"           -- 360 deg around player
   wantedCVars.SoftTargetInteractOnlyInRange = "0"   -- pick slightly before reach (dimmed icon)
   wantedCVars.SoftTargetInteractRangeIsHard = "0"
-  wantedCVars.SoftTargetNameplateInteract = "1"     -- attach soft-target nameplate
+  -- Attach a soft-target nameplate only while the target is something we
+  -- draw on (set by Classify in NodeIcons.lua); always on would put a
+  -- health bar over every NPC you face.
+  if ns.NeedsSoftPlate and ns.NeedsSoftPlate() then
+    wantedCVars.SoftTargetNameplateInteract = "1"
+  end
   wantedCVars.SoftTargetIconInteract = "1"          -- required in KBM mode
   wantedCVars.SoftTargetIconGameObject = "1"        -- required for world objects
   wantedCVars.SoftTargetLowPriorityIcons = "1"      -- keep objects active in KBM mode
-  local far = tonumber(GetCV("nameplateGameObjectMaxDistance") or "")
+  -- Judge by the backed-up original, not the current value: once bumped to
+  -- 60 the current value alone would drop the want and restore the small
+  -- distance again on the next apply.
+  local savedFar = db.savedCVars and tonumber(db.savedCVars.nameplateGameObjectMaxDistance)
+  local far = savedFar or tonumber(GetCV("nameplateGameObjectMaxDistance") or "")
   if far and far < 60 then
     wantedCVars.nameplateGameObjectMaxDistance = "60"
   end
