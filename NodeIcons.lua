@@ -171,6 +171,8 @@ function ns.CreateIconWidget(parent, size)
     actionIcon:SetSize(px, px)
   end
 
+  local driverActive = false
+
   local function OnUpdate(_, elapsed)
     local dt = math.min(0.1, math.max(0, tonumber(elapsed) or 0))
     if bobActive then
@@ -181,15 +183,22 @@ function ns.CreateIconWidget(parent, size)
     end
     ApplySize()
     if not bobActive and not popActive then
+      driverActive = false
       iconFrame:SetScript("OnUpdate", nil)
     end
   end
 
   local function SyncDriver()
     if bobActive or popActive then
-      iconFrame:SetScript("OnUpdate", OnUpdate)
+      if not driverActive then
+        driverActive = true
+        iconFrame:SetScript("OnUpdate", OnUpdate)
+      end
     else
-      iconFrame:SetScript("OnUpdate", nil)
+      if driverActive then
+        driverActive = false
+        iconFrame:SetScript("OnUpdate", nil)
+      end
       ApplySize()
     end
   end
@@ -671,6 +680,9 @@ local function IsAllowed()
 end
 
 local function HideOverlay()
+  if not root:IsShown() and not dimmedIcon and not target.plate and not target.state then
+    return
+  end
   RestoreGameIcon()
   target.plate, target.state = nil, nil
   root._niAlpha = nil
@@ -718,7 +730,9 @@ end
 
 local ticker = CreateFrame("Frame")
 local acc = 0
-local Refresh
+local ticking = false
+local needsReclassify = false
+local Refresh, NewTarget
 
 local function OnTick(_, elapsed)
   acc = acc + (elapsed or 0)
@@ -727,11 +741,35 @@ local function OnTick(_, elapsed)
   Refresh()
 end
 
+local function SetTicking(on)
+  if on then
+    if not ticking then
+      ticking = true
+      acc = 0
+      ticker:SetScript("OnUpdate", OnTick)
+    end
+  elseif ticking then
+    ticking = false
+    acc = 0
+    ticker:SetScript("OnUpdate", nil)
+  end
+end
+
 Refresh = function()
   if previewActive then return end
-  if not target.kind or not IsAllowed() then
+  if not IsAllowed() then
     HideOverlay()
-    ticker:SetScript("OnUpdate", nil)
+    SetTicking(false)
+    return
+  end
+  if needsReclassify then
+    needsReclassify = false
+    NewTarget(nil)
+    return
+  end
+  if not target.kind then
+    HideOverlay()
+    SetTicking(false)
     return
   end
   if target.isCreature then
@@ -740,7 +778,7 @@ Refresh = function()
       target.kind, target.isCreature = nil, false
       HideOverlay()
       SyncCVars()
-      ticker:SetScript("OnUpdate", nil)
+      SetTicking(false)
       return
     end
     local cursorKind = ReadCursor(unit)
@@ -751,11 +789,11 @@ Refresh = function()
       target.kind, target.isCreature = nil, false
       HideOverlay()
       SyncCVars()
-      ticker:SetScript("OnUpdate", nil)
+      SetTicking(false)
       return
     end
   end
-  ticker:SetScript("OnUpdate", OnTick)
+  SetTicking(true)
   local plate = SoftPlate()
   if not plate then
     HideOverlay()
@@ -764,8 +802,19 @@ Refresh = function()
   ShowOverlay(plate, ReadState())
 end
 
-local function NewTarget(guid)
+NewTarget = function(guid)
   if previewActive then return end
+  if not IsAllowed() then
+    local hadKind = target.kind ~= nil
+    target.kind, target.name, target.objID, target.details = nil, nil, nil, nil
+    target.guid, target.unit, target.isCreature = nil, nil, false
+    needsReclassify = true
+    HideOverlay()
+    SetTicking(false)
+    if hadKind then SyncCVars() end
+    return
+  end
+  needsReclassify = false
   HideOverlay()
   Classify(guid)
   SyncCVars()
@@ -908,6 +957,14 @@ local function ReadPlateUnitToken(plate)
   return plate.namePlateUnitToken
 end
 
+local function RegisterUnitOrAll(frame, event, ...)
+  if type(frame.RegisterUnitEvent) == "function" then
+    local ok = pcall(frame.RegisterUnitEvent, frame, event, ...)
+    if ok then return end
+  end
+  pcall(frame.RegisterEvent, frame, event)
+end
+
 local events = CreateFrame("Frame")
 events:RegisterEvent("VARIABLES_LOADED")
 events:RegisterEvent("PLAYER_ENTERING_WORLD")
@@ -915,8 +972,8 @@ events:RegisterEvent("PLAYER_LOGOUT")
 events:RegisterEvent("PLAYER_SOFT_INTERACT_CHANGED")
 events:RegisterEvent("PLAYER_TARGET_CHANGED")
 events:RegisterEvent("LOOT_CLOSED")
-pcall(events.RegisterEvent, events, "UNIT_DYNAMIC_FLAGS")
-pcall(events.RegisterEvent, events, "UNIT_FLAGS")
+RegisterUnitOrAll(events, "UNIT_DYNAMIC_FLAGS", SOFT, "target")
+RegisterUnitOrAll(events, "UNIT_FLAGS", SOFT, "target")
 events:RegisterEvent("NAME_PLATE_UNIT_ADDED")
 events:RegisterEvent("NAME_PLATE_UNIT_REMOVED")
 events:RegisterEvent("PLAYER_REGEN_DISABLED")
@@ -980,6 +1037,7 @@ events:SetScript("OnEvent", function(_, event, a, b)
     end
   elseif event == "NAME_PLATE_UNIT_ADDED" then
     if type(a) == "string" and not Secret(a) then activeUnits[a] = true end
+    if not IsAllowed() then return end
     if target.kind and not root:IsShown() then
       Refresh()
     elseif not target.kind and type(UnitIsUnit) == "function"
