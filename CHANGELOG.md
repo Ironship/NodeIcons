@@ -3,6 +3,7 @@
 ## 0.1.6
 
 - The soft-target nameplate (`SoftTargetNameplateInteract`) is now only switched on while the current target is something NodeIcons draws on (a herb/ore/chest node, your fishing bobber, or a skinnable corpse). Facing a quest giver or other NPC no longer puts a health bar nameplate over its head, so its quest icon is no longer duplicated either. Your own setting is restored in between.
+- Reduced combat CPU overhead: filtered `UNIT_DYNAMIC_FLAGS` updates to active target units, skipped soft-target node classification during combat, and avoided redundant `SetScript("OnUpdate", ...)` calls.
 
 ## 0.1.5
 
